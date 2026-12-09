@@ -1,0 +1,76 @@
+"""English Coach AI backend entry point.
+
+Run with:  uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+"""
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from datetime import timedelta
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.ai_providers.registry import ProviderRegistry, build_registry
+from app.analysis.runner import AnalysisRunner
+from app.api.router import api_router
+from app.core.config import Settings, get_settings
+from app.core.crypto import SecretBox
+from app.core.errors import register_error_handlers
+from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowLimiter
+from app.db.migrate import upgrade_to_head
+from app.db.session import Database
+from app.services.session_service import SessionService
+from app.services.settings_service import ensure_default_user
+
+log = logging.getLogger("app")
+
+
+def create_app(settings: Settings | None = None, registry: ProviderRegistry | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.settings = settings
+        app.state.box = SecretBox(settings.master_key)  # fails fast if MASTER_KEY is missing/invalid
+        if settings.auto_migrate:
+            await asyncio.to_thread(upgrade_to_head, settings.resolved_database_url)
+        app.state.db = Database(settings.resolved_database_url)
+        app.state.registry = registry or build_registry(settings)
+        app.state.session_limiter = SlidingWindowLimiter(settings.session_create_limit_per_minute)
+        app.state.practice_limiter = SlidingWindowLimiter(20)
+        app.state.writing_limiter = SlidingWindowLimiter(10)
+        app.state.analysis_runner = AnalysisRunner(app.state.db.sessionmaker, app.state.registry, app.state.box)
+        async with app.state.db.sessionmaker() as db:
+            user = await ensure_default_user(db, app.state.registry)
+            app.state.default_user_id = user.id
+            recovered = await SessionService(
+                db,
+                app.state.registry,
+                app.state.box,
+                app.state.session_limiter,
+                client_secret_ttl=settings.realtime_client_secret_ttl_seconds,
+                stale_after=timedelta(minutes=settings.stale_session_minutes),
+            ).recover_stale()
+        await app.state.analysis_runner.start()
+        log.info("startup complete", extra={"env": settings.app_env, "recovered_sessions": recovered})
+        yield
+        await app.state.analysis_runner.stop()
+        await app.state.db.dispose()
+
+    app = FastAPI(title="English Coach AI", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type"],
+    )
+    register_error_handlers(app)
+    app.include_router(api_router)
+    return app
+
+
+app = create_app()

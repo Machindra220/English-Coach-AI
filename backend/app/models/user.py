@@ -1,0 +1,35 @@
+from sqlalchemy import ForeignKey, Integer, String, Boolean
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TimestampMixin
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    english_level: Mapped[str] = mapped_column(String(20), nullable=False, default="intermediate")
+
+    settings: Mapped["UserSettings"] = relationship(back_populates="user", uselist=False, lazy="raise")
+
+
+class UserSettings(TimestampMixin, Base):
+    __tablename__ = "user_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    preferred_provider: Mapped[str] = mapped_column(String(30), nullable=False, default="openai")
+    realtime_model: Mapped[str] = mapped_column(String(80), nullable=False)
+    transcription_model: Mapped[str] = mapped_column(String(80), nullable=False)
+    voice: Mapped[str] = mapped_column(String(40), nullable=False)
+    default_level: Mapped[str] = mapped_column(String(20), nullable=False, default="intermediate")
+    default_duration_min: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    # Which microphone the learner uses; drives server-side noise reduction.
+    mic_type: Mapped[str] = mapped_column(String(20), nullable=False, default="laptop", server_default="laptop")
+    # Phase 2: session analysis
+    analysis_model: Mapped[str] = mapped_column(String(80), nullable=False, default="gpt-6.1-terra", server_default="gpt-6.1-terra")
+    auto_analyze: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    store_audio: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    user: Mapped[User] = relationship(back_populates="settings", lazy="raise")

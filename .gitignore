@@ -1,0 +1,70 @@
+# ---------------------------------------------------------------
+# English Coach AI: files that must never be committed
+# ---------------------------------------------------------------
+
+# Secrets: environment files hold MASTER_KEY (encrypts your API keys)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+
+# Local data: database (contains your encrypted keys, transcripts and
+# feedback), cached speech audio, logs
+backend/data/
+data/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+tts_cache/
+logs/
+*.log
+
+# Python
+backend/.venv/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+dist/
+dist-ssr/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+*.local
+
+# Archives (e.g. the phase*-files.tgz delivery bundles)
+*.tgz
+*.tar.gz
+*.zip
+*.7z
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

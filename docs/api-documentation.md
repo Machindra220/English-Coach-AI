@@ -1,0 +1,127 @@
+# API documentation (Phases 1–4)
+
+Base URL: `http://127.0.0.1:8000/api` (the frontend calls `/api` through the Vite proxy). OpenAPI/Swagger UI: `http://127.0.0.1:8000/docs`.
+
+All errors use one shape:
+
+```json
+{ "error": { "code": "invalid_api_key", "message": "OpenAI rejected the API key...", "provider": "openai" } }
+```
+
+| Code | HTTP | Meaning |
+| --- | --- | --- |
+| `api_key_missing` / `api_key_invalid` | 400 | No usable key saved |
+| `invalid_api_key` | 400 | Provider rejected the key (401) |
+| `insufficient_permissions` | 400 | Key lacks access to the endpoint/model (403) |
+| `quota_exceeded` | 402 | Provider account has no credit |
+| `provider_rate_limited` | 429 | Provider rate limit |
+| `rate_limited` | 429 | Too many sessions started from this app |
+| `provider_unavailable` | 503 | Provider down, timeout or network error |
+| `provider_bad_request` | 400 | Provider rejected the request (e.g. unknown model) |
+| `invalid_topic`, `invalid_setting`, `unknown_provider` | 422/400 | Bad input |
+| `session_ended` | 409 | Writing to a session that ended more than 5 minutes ago |
+| `not_found` | 404 | |
+| `session_active` | 409 | Can't analyse a session that is still running |
+| `practice_started` | 409 | Re-analysis refused because you already practised this report's sentences |
+| `unsupported_audio` / `audio_too_large` / `empty_recording` | 415 / 413 / 422 | Bad practice recording |
+
+## Health and catalog
+
+- `GET /health` → `{"status":"ok","database":"ok"}`
+- `GET /catalog` → topics (10), levels (3), durations, providers (models, voices, defaults, capabilities), price table used for estimates.
+
+## Settings
+
+- `GET /settings` → `{preferred_provider, realtime_model, transcription_model, voice, default_level, default_duration_min, mic_type, store_audio}` (`mic_type`: `headset` | `laptop` | `off`)
+- `PUT /settings` with any subset of those fields. Models and voices are validated against the provider catalog.
+
+## Provider keys
+
+- `GET /providers` → `[{provider, name, configured, key_hint, status: valid|invalid|unchecked|not_configured, last_validated_at, last_error}]`. Never includes the key.
+- `PUT /providers/{provider}/key` body `{"api_key": "sk-..."}` → validates with the provider, then encrypts and saves. Invalid keys are not saved.
+- `POST /providers/{provider}/test` → re-validates the stored key. A rejected key is marked `invalid`.
+- `DELETE /providers/{provider}/key` → removes it.
+
+## Practice sessions
+
+- `POST /sessions` body `{"topic_key":"office","level":"intermediate","duration_min":10}` → 201
+
+  ```json
+  {
+    "session": { "id": 1, "status": "active", "topic_title": "Office Communication", ... },
+    "connection": {
+      "provider": "openai", "transport": "openai-webrtc",
+      "client_secret": "ek_...", "expires_at": "2026-12-08T17:10:00Z",
+      "connect_url": "https://api.openai.com/v1/realtime/calls", "model": "gpt-realtime-2.1-mini"
+    }
+  }
+  ```
+  `Cache-Control: no-store`. Rate limited. Any other active session of the user is marked `interrupted`.
+
+- `POST /sessions/{id}/messages` body `{"messages":[{"provider_item_id":"item_1","role":"user","text":"...","is_complete":true,"sequence":2,"spoken_at":"..."}]}` (1–100 messages) → `{"saved": n}`. Idempotent per `provider_item_id`; a later, longer or completed version replaces an earlier one. Empty text is ignored. Allowed while active and for 5 minutes after the end.
+- `POST /sessions/{id}/usage` body `{"provider_response_id":"resp_1","kind":"response"|"transcription","input_text_tokens":..,"input_audio_tokens":..,"input_cached_tokens":..,"output_text_tokens":..,"output_audio_tokens":..,"audio_seconds":..}` → 204. Idempotent.
+- `POST /sessions/{id}/heartbeat` → 204 (409 if ended).
+- `POST /sessions/{id}/end` body `{"reason":"user_ended"|"time_limit"|"page_closed"|"page_refresh"|"connection_lost"|"error","error_message":null}` → session detail. Accepts `application/json` or `text/plain` (for unload beacons). Idempotent. Status: `user_ended`/`time_limit` → `completed`; `page_*`/`connection_lost` → `interrupted`; `error` → `failed`.
+- `GET /sessions?limit=20&offset=0` → `{items: [...], total}` newest first.
+- `GET /sessions/{id}` → session plus `messages` (in conversation order) and `usage` `{responses, input_tokens, output_tokens, estimated_cost_usd, cost_complete, price_table_version}`.
+
+## Stats
+
+- `GET /stats/summary` → `{total_sessions, completed_sessions, total_speaking_minutes, total_user_messages, current_level, recent_sessions}`. Computed from saved data only.
+
+## Feedback reports (Phase 2)
+
+- `GET /sessions/{id}/report` → the report, or `null` if none was requested. Poll while `status` is `pending` or `running`.
+  Fields: `status` (pending / running / completed / failed / insufficient), `model`, `error_message`, `scores: [{key, label, value|null, methodology}]` (keys overall, grammar, vocabulary, fluency, pronunciation), `cefr_estimate`, `metrics` (measured fluency numbers), `content` (summary, strengths, improvement_areas, repeated_mistakes, exercises, vocabulary_to_practice, fluency_observations, next_topic `{topic_key, title, reason}`, grammar_counts), `corrections[]`, `vocabulary[]`, `estimated_cost_usd`.
+- `POST /sessions/{id}/report?force=false` → 202 with the report (queued). Retries a failed/insufficient report. `force=true` re-analyses a completed one (409 `practice_started` once its sentences were practised).
+- Reports are created automatically on `POST /sessions/{id}/end` when `auto_analyze` is on and you spoke at least once.
+- Session list/detail items include `report_status` and `overall_score`. `GET /stats/summary` adds `analysed_sessions`, `avg_grammar_score`, `avg_vocabulary_score`, `avg_fluency_score` (last 10 reports), `sentences_to_practice`, `sentences_learned`.
+- `POST /sessions/{id}/messages` items accept `speech_ms` (0–600000).
+
+## Sentence practice (Phase 2)
+
+- `GET /practice/items?status=to_practice|learned|all&session_id=&limit=100` → `{items: [correction + session_topic, session_started_at], counts: {to_practice, learned}}`.
+- `PUT /practice/items/{id}/status` body `{"status": "learned"|"to_practice"}` → the correction.
+- `GET /practice/items/{id}/speech?variant=corrected|natural|professional` → `audio/mpeg`. Generated with your key once, then served from the local cache.
+- `POST /practice/items/{id}/attempts?variant=corrected` with the raw recording as the body (`Content-Type: audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`, `audio/m4a`; 1 KB to 5 MB) → `{id, transcript, similarity, is_correct, repeated_original_mistake, feedback, tokens: [{text, status: match|missing|extra}], item}`. The audio is transcribed and discarded. Limited to 20 attempts a minute.
+
+## Settings additions (Phase 2)
+
+`GET/PUT /settings` include `analysis_model` (one of the provider's `analysis_models` in `/catalog`) and `auto_analyze` (bool).
+
+## Phase 3: notebooks and analytics
+
+- `GET /practice/items` also accepts `category`, `q` (search in original/corrected text) and `offset`; the response adds `total` and `categories: [{key, label, count}]`.
+- `GET /sessions?topic_key=office` filters history by topic.
+- `GET /vocabulary?status=new|learned|all&q=&limit=&offset=` → `{items: [suggestion + status, learned_at, session_id, session_topic, session_started_at], counts: {new, learned}, total}`.
+- `PUT /vocabulary/{id}/status` body `{"status": "new"|"learned"}`.
+- `GET /vocabulary/{id}/speech` → the example sentence as audio (cached).
+- `GET /analytics?weeks=12&tz_offset_minutes=-330` → `{streak, totals, weeks[], score_history[], recurring_mistakes[], mistake_totals, improvement, recommendations[]}`. All values are computed from saved data.
+
+## Phase 4: Gemini, provider comparison, writing
+
+### Gemini
+- Provider id `gemini` in `/catalog`, `/providers`, `PUT /providers/gemini/key` (body `{"api_key": "AIza..."}`; validated with Google before saving).
+- `PUT /settings {"preferred_provider": "gemini"}` switches provider (models, voice and report model reset to Gemini defaults).
+- `POST /sessions` with Gemini selected returns:
+
+  ```json
+  "connection": {
+    "provider": "gemini", "transport": "gemini-live-ws",
+    "client_secret": "auth_tokens/...", "expires_at": "...",
+    "connect_url": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained",
+    "model": "gemini-4-live",
+    "setup": { "model": "models/gemini-4-live", "generationConfig": {...}, "systemInstruction": {...}, ... }
+  }
+  ```
+  The browser connects to `connect_url?access_token=<client_secret>` and sends `{"setup": setup}` first. The token is single use and locked to that setup.
+- Practice speech for Gemini sessions is `audio/wav`; for OpenAI sessions `audio/mpeg`.
+
+### Provider comparison
+- `GET /providers/compare` → `{providers: [{id, name, key_status, is_preferred, realtime_transport, default_realtime_model, default_analysis_model, voices, built_in_transcription, pronunciation_assessment, audio_in_per_million, audio_out_per_million, notes[], usage: {sessions, speaking_minutes, estimated_cost_usd, average_overall_score, reports, writing_submissions, last_used_at}}], price_note}`.
+
+### Writing practice
+- `POST /writing` body `{"kind": "sentence"|"paragraph"|"email"|"message", "context": "My manager" (optional, ≤300), "text": "..." (3–4000 chars)}` → 201 with the full result: `{id, kind, preview, mistake_count, created_at, provider, model, context, original_text, corrected_text, natural_text, professional_text, summary, changes: [{original, improved, explanation, category, category_label, is_mistake}], vocabulary: [{original, suggestion, why}], exercises: [{index, instruction, sentence, model_answer, attempts, solved}], estimated_cost_usd}`. Uses the selected provider. Limited to 10 a minute.
+- `GET /writing?limit=20&offset=0` → `{items: [{id, kind, preview, mistake_count, created_at}], total, repeated_mistakes: [{key, label, count, submissions}]}` (categories found in 2+ texts).
+- `GET /writing/{id}`, `DELETE /writing/{id}` (204).
+- `POST /writing/{id}/exercises/{index}/attempts` body `{"answer": "..."}` → `{is_correct, feedback, suggestion, model_answer, exercise}`.
