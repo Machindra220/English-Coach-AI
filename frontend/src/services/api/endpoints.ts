@@ -3,6 +3,12 @@ import type {
   Catalog,
   Comparison,
   ExerciseResult,
+  PresentationSession,
+  PresentationSessionIn,
+  PresentationSessionList,
+  PresentationProgress,
+  PresentationMode,
+  PresentationVoiceOptions,
   Writing,
   WritingKind,
   WritingList,
@@ -42,7 +48,7 @@ export const api = {
   testKey: (provider: string) => request<ProviderStatus>(`/providers/${provider}/test`, { method: "POST" }),
   deleteKey: (provider: string) => request<ProviderStatus>(`/providers/${provider}/key`, { method: "DELETE" }),
 
-  startSession: (data: { topic_key: string; level: LevelKey; duration_min: number }) =>
+  startSession: (data: { topic_key: string; level: LevelKey; duration_min: number; presentation?: PresentationVoiceOptions }) =>
     request<SessionStart>("/sessions", { method: "POST", body: json(data) }),
   addMessages: (sessionId: number, messages: MessageIn[]) =>
     request<{ saved: number }>(`/sessions/${sessionId}/messages`, { method: "POST", body: json({ messages }) }),
@@ -90,6 +96,16 @@ export const api = {
   deleteWriting: (id: number) => request<void>(`/writing/${id}`, { method: "DELETE" }),
   checkExercise: (id: number, index: number, answer: string) =>
     request<ExerciseResult>(`/writing/${id}/exercises/${index}/attempts`, { method: "POST", body: json({ answer }) }),
+
+  savePresentationSession: (data: PresentationSessionIn) =>
+    request<PresentationSession>("/presentation/sessions", { method: "POST", body: json(data) }),
+  savePresentationSessionOnUnload: (data: PresentationSessionIn) => beacon("/presentation/sessions", data),
+  presentationSessions: (limit = 10, offset = 0) => request<PresentationSessionList>(`/presentation/sessions${qs({ limit, offset })}`),
+  presentationSession: (id: number) => request<PresentationSession>(`/presentation/sessions/${id}`),
+  deletePresentationSession: (id: number) => request<void>(`/presentation/sessions/${id}`, { method: "DELETE" }),
+  presentationProgress: (mode?: PresentationMode, days?: number) =>
+    request<PresentationProgress>(`/presentation/progress${qs({ mode, days })}`),
+  retryPresentationPlan: (id: number) => request<PresentationSession>(`/presentation/sessions/${id}/plan`, { method: "POST" }),
 
   analytics: (weeks = 12) => request<Analytics>(`/analytics${qs({ weeks, tz_offset_minutes: new Date().getTimezoneOffset() })}`),
 };

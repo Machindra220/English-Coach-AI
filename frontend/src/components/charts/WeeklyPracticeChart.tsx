@@ -1,9 +1,10 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { WeekStat } from "@/types/api";
-import { CHART, shortDate } from "./chartTheme";
+import { shortDate, useChartTheme } from "./chartTheme";
 
 /** Minutes practised per week (one series, so no legend). */
 export function WeeklyPracticeChart({ weeks, height = 220 }: { weeks: WeekStat[]; height?: number }) {
+  const CHART = useChartTheme();
   const data = weeks.map((w) => ({ ...w, label: shortDate(w.week_start) }));
   return (
     <div style={{ height }} role="img" aria-label={`Minutes practised per week: ${weeks.map((w) => `${shortDate(w.week_start)} ${w.minutes}`).join(", ")}`}>

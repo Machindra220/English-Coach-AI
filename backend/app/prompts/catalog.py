@@ -10,6 +10,8 @@ class Topic:
     description: str
     scenario: str
     opening_hint: str
+    # Hidden topics belong to another module (AI Presentation Coach) and aren't offered in Voice Practice.
+    hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,13 @@ TOPICS: list[Topic] = [
     Topic("free", "Free Conversation", "Talk about anything you like.",
           "A free, open conversation on any subject the learner chooses.",
           "Ask what they would like to talk about today."),
+    # AI Presentation Coach (camera + voice). Instructions come from prompts/presentation_coach.py.
+    Topic("pc_interview", "Presentation Coach: Interview", "Camera interview practice.",
+          "A job interview practised on camera.", "Begin the interview.", hidden=True),
+    Topic("pc_presentation", "Presentation Coach: Presentation", "Camera presentation practice.",
+          "The learner gives a short presentation on camera; you are the audience.", "Invite them to start.", hidden=True),
+    Topic("pc_meeting", "Presentation Coach: Business meeting", "Camera meeting practice.",
+          "A workplace meeting practised on camera.", "Open the meeting.", hidden=True),
 ]
 
 LEVELS: list[Level] = [
@@ -70,4 +79,6 @@ LEVELS: list[Level] = [
 DURATIONS_MIN: list[int] = [5, 10, 15, 20, 30]
 
 TOPICS_BY_KEY = {t.key: t for t in TOPICS}
+VOICE_TOPICS: list[Topic] = [t for t in TOPICS if not t.hidden]
+PRESENTATION_TOPIC_BY_MODE = {"interview": "pc_interview", "presentation": "pc_presentation", "meeting": "pc_meeting"}
 LEVELS_BY_KEY = {lv.key: lv for lv in LEVELS}

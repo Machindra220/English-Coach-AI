@@ -53,14 +53,17 @@ Manual migrations: `alembic upgrade head` (from `backend/`).
 ```powershell
 cd frontend
 npm install
+npm run vision:setup
 npm run dev
 ```
 
-Run `npm install` again after pulling a new phase (Phase 3 added Recharts).
+Run `npm install` again after pulling a new phase (Phase 3 added Recharts; the AI Presentation Coach added `@mediapipe/tasks-vision`).
+
+`npm run vision:setup` (once) copies the MediaPipe runtime from `node_modules` and downloads the three body-language models (about 17 MB, verified by SHA-256) from Google's model storage into `frontend/public/mediapipe/`. The folder is git-ignored. Run it again with `--force` to re-download. Without it, the AI Presentation Coach page shows the command instead of starting.
 
 Open **http://localhost:5173**. The dev server proxies `/api` to `http://127.0.0.1:8000` (override with the `VITE_BACKEND_URL` environment variable).
 
-Use `localhost` (not your LAN IP): browsers only allow microphone access on `localhost` or HTTPS.
+Use `localhost` (not your LAN IP): browsers only allow microphone and camera access on `localhost` or HTTPS.
 
 ## 3. First run
 

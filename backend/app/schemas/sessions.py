@@ -5,10 +5,22 @@ from pydantic import Field
 from app.schemas.common import ApiModel, UtcDatetime
 
 
+class PresentationVoiceIn(ApiModel):
+    """Voice options for the AI Presentation Coach's interview / presentation / meeting modes."""
+
+    mode: Literal["interview", "presentation", "meeting"]
+    interview_type: Literal["general", "technical", "behavioural"] = "general"
+    role: str | None = Field(default=None, max_length=120)
+    presentation_topic: Literal["self_introduction", "technical_project", "business_idea", "production_incident", "status_update", "client_pitch", "product_demo", "public_speech"] | None = None
+    meeting_scenario: Literal["project_update", "technical_issue", "delay", "stakeholder_questions", "risks", "daily_standup", "giving_feedback", "negotiation", "client_call"] | None = None
+    topic: str | None = Field(default=None, max_length=200)
+
+
 class SessionCreate(ApiModel):
     topic_key: str = Field(min_length=1, max_length=60)
     level: Literal["beginner", "intermediate", "advanced"]
     duration_min: int = Field(ge=1, le=60)
+    presentation: PresentationVoiceIn | None = None
 
 
 class RealtimeConnectionOut(ApiModel):

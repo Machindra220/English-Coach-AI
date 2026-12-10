@@ -96,6 +96,7 @@ export const settingsFixture = {
   analysis_model: "gpt-6.1-terra",
   auto_analyze: true,
   store_audio: false,
+  presentation_coach: "female",
 };
 
 export const providerStatus = (status: string, extra: object = {}) => [

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookA, CheckCircle2, Flame, MessagesSquare, Mic, Timer } from "lucide-react";
+import { BookA, CheckCircle2, Flame, MessagesSquare, Mic, Presentation, Timer } from "lucide-react";
 import { ScoreTrendChart } from "@/components/charts/ScoreTrendChart";
 import { WeeklyPracticeChart } from "@/components/charts/WeeklyPracticeChart";
 import { PageContainer, PageHeader } from "@/components/PageHeader";
@@ -167,6 +167,19 @@ function AnalyticsBody() {
                 ))}
             </tbody>
           </table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center">
+          <Presentation className="size-5 shrink-0 text-primary" aria-hidden />
+          <div className="flex-1">
+            <p className="font-medium">Body language progress</p>
+            <p className="text-sm text-muted-foreground">Camera framing, head and shoulder trends from AI Presentation Coach live in its own Progress tab.</p>
+          </div>
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/presentation?tab=progress">Open Presentation progress</Link>
+          </Button>
         </CardContent>
       </Card>
     </div>

@@ -31,7 +31,7 @@ export function Alert({
         {children && <div className={cn(title && "mt-0.5", "text-foreground/80")}>{children}</div>}
       </div>
       {onDismiss && (
-        <button onClick={onDismiss} className="-m-1 rounded p-1 text-muted-foreground hover:bg-black/5" aria-label="Dismiss">
+        <button onClick={onDismiss} className="-m-1 rounded p-1 text-muted-foreground hover:bg-foreground/5" aria-label="Dismiss">
           <X className="size-4" />
         </button>
       )}

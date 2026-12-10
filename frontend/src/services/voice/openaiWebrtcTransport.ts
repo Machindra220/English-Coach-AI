@@ -122,6 +122,12 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
     if (this.micTrack) this.micTrack.enabled = enabled;
   }
 
+  requestResponse(cue: string) {
+    if (this.responseActive) return;
+    this.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text: cue }] } });
+    this.send({ type: "response.create" });
+  }
+
   interruptAssistant() {
     if (this.responseActive) this.send({ type: "response.cancel" });
     // WebRTC only: drop audio already buffered for playback.

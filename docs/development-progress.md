@@ -1,5 +1,75 @@
 # Development progress
 
+## AI Presentation Coach, Phase 3: theme, illustrations, guidance, progress and scenarios — implemented (2026-12-10)
+
+### Implemented
+- **App-wide light/dark theme.** Sun/moon toggle at the bottom of the sidebar, in the mobile header and drawer, plus Settings → Appearance (System / Light / Dark). The choice is saved in `localStorage` (`english-coach.theme`); with no choice the app follows the system theme and changes with it. A tiny inline script in `index.html` sets the theme before the first paint (no flash), and switching uses a short 250 ms colour transition (off with "reduce motion"). Built on the existing colour tokens: a `.dark` class on `<html>` swaps their values and Tailwind's `dark:` variant points at it; there was no earlier theme system, so there is only one now. Hard-coded colours were replaced with tokens (alerts, danger button, mic orb). Charts get theme-aware colours (`useChartTheme`), checked with a colour-vision validator against the dark surface. A few light colours were darkened slightly so all text passes WCAG AA contrast.
+- **Improved coach illustrations:** chair for seated poses, shaped hands (open palms, pointing, counting, pen, hidden), lapels and tie, ears, eyebrows and shading; 10 new poses (open palms, steepled hands, leaning back, fidgeting, nodding, counting on fingers, pointing at a slide, hands in pockets, weight shift). All colours are theme tokens.
+- **More guidance:** every guide card has a "Why it matters" line; 6 new guide items in 4 sections (camera setup, opening and closing, listening and answering, video-call habits); live tips have a **Why?** button; a collapsible **Before you start** checklist on the setup page.
+- **Progress over time:** new **Progress** tab in AI Presentation Coach with filters (mode; 30 days / 90 days / all time), totals (sessions, practice time, this month vs last month, facing-camera average), a trend chart of facing the camera, shoulders level and head down (lower is better) on one 0–100% axis with a legend, tooltip and table view, and the most frequent areas to work on. "Not enough data" sessions are left out of the chart and missing values are gaps, not zeros. Fewer than 3 usable sessions shows a message instead of a trend. Progress Analytics links to it. Backend: `GET /api/presentation/progress`.
+- **How to Use guide** expanded: start-up steps (`npm install`, `npm run vision:setup`), Presentation Coach camera setup, all modes and scenarios, the report, the Progress tab, the light/dark theme, camera privacy in voice modes, and new troubleshooting entries.
+- **More scenarios:** behavioural interview (STAR follow-ups); presentation topics client pitch, product demo and short speech; meeting scenarios daily stand-up, giving feedback, negotiating a deadline and client call; camera-only scenarios client presentation, product demo, short speech and stand-up update. Prompt version `pcoach-v2`. No migration needed.
+
+### Tests
+- Backend: **217 passing**. New: progress endpoint (totals, months, gaps, insufficient sessions excluded, mode/days filters, frequent areas), prompts for every new scenario, behavioural STAR instruction only for behavioural interviews, new scenarios accepted and unknown ones rejected, new camera scenarios saved.
+- Frontend: **155 passing**. New: theme store (system default, saved choice, following the system, blocked storage, toggle) and the no-flash script; Progress tab (totals, gaps shown as "not measured", fewer-than-3 message, filters sent); modes (behavioural STAR points, every topic and meeting maps to a known scenario). Typecheck and production build pass.
+- **Browser checks** (Chrome): automated WCAG colour-contrast scan (axe-core) of every page, including the Progress tab and its table view, in light and dark at desktop and phone widths: 0 issues. Dark theme is already set when the page first loads (no flash). Presentation and interview voice modes and Voice Practice still work (local Gemini stand-in).
+
+### Not yet verified
+- Real OpenAI and Gemini voice sessions in the new scenarios, and real-webcam accuracy (checklists in `body-language-feature-guide.md`).
+
+## AI Presentation Coach, Phase 2: interview, presentation and meeting practice with the voice coach — implemented (2026-12-10)
+
+### Implemented
+- **Practice modes** on the setup page: Interview (general or technical, optional job role; 5/10/15 min), Presentation (5 topics; 2/5/10 min talk + 3 min questions), Business meeting (5 scenarios; 5/10/15 min) and Free practice (camera only, as in Phase 1). Voice modes need the selected provider's API key (link to Settings); without one only Free practice starts.
+- **Voice coach while the camera runs:** the existing voice session (OpenAI WebRTC or Gemini Live) with new coach roles: interviewer, silent audience, meeting stakeholder (`prompts/presentation_coach.py`, `pcoach-v1`). Sessions use hidden topics `pc_interview` / `pc_presentation` / `pc_meeting`, so they don't appear in Voice Practice but do appear in Practice History as "Presentation Coach: …" with transcript, cost and report. The coach joins after calibration; one **End practice** stops camera and microphone; leaving the page, closing the tab, time limit, mic or connection errors are all handled (before connecting: the practice stops with the reason; after: the practice ends and is saved).
+- **Presentation mode:** OpenAI sessions have `create_response: false` / `interrupt_response: false`, so the coach is silent while you present; **Take questions** sends a cue + `response.create`. Gemini gets the same instruction in its prompt (no reliable manual turn control), with a note on the page.
+- **Session screen:** Mic on indicator, voice status, Mute, the coach's last question in large text, collapsible live transcript, talking points. Body-language tips are held while the coach is speaking. Pause pauses both.
+- **Combined report** with tabs: **Improvement plan**, **Body language** (Phase 1 summary), **Communication** (the existing feedback report, requested automatically even when auto-analysis is off).
+- **AI improvement plan** (`pplan-v1`): summary, clarity, professional tone, 3 strengths, 3 improvements, body-language and speaking exercises, and a suggested next session that **Set it up** fills in. Input is only the stored camera numbers, the report and the transcript. Every point must cite a measured camera key, a report key or an exact transcript quote (≥3 words); unverifiable points are removed. Runs in the existing background runner after the report; Try again on failure; cost shown. Skipped under 20 learner words.
+- Past sessions show a mode badge and open the combined report.
+- Backend: migration `0007_presentation_voice` (mode, link, plan fields), `POST /sessions` `presentation` options, linking checks, `POST /presentation/sessions/{id}/plan`, runner jobs for plans (also resumed at startup), plan resumes when a voice session is closed later by the tab-close beacon.
+
+### Tests
+- Backend: **198 passing**. New: coach prompts per mode, hidden topics excluded from the catalog, OpenAI presentation mode's `create_response: false` in the locked client-secret request, topic/mode validation, link validation (camera-only, wrong mode, missing, already linked), plan after the report with evidence filtering (invented quote and unmeasured/unknown camera keys dropped), plan waiting for a voice session closed later, too little speech skipped, failure and retry, deleting the conversation keeps the camera summary, evidence filter unit tests; migration 0007 up/down checked.
+- Frontend: **144 passing**. New: no-key setup, full voice-mode session (coach waits for calibration, presentation options sent, coach line shown, Take questions, End stops camera and mic and saves the linked summary, plan status shown), microphone blocked, OpenAI `requestResponse`, `useVoiceSession` presentation options, plan view and retry. Typecheck and production build pass.
+- **Browser run** (Chrome, fake camera video + fake microphone, local stand-in for Gemini REST + Live WebSocket): presentation mode (greeting, three learner turns with the coach silent, Take questions → audience question, End → communication report then improvement plan with the invented quote removed), interview mode (coach follow-ups, leaving the page mid-session still saved and linked the summary and wrote the plan), and Voice Practice still working.
+
+### Not yet verified
+- Real OpenAI and Gemini voice sessions in these modes (the test environment can't reach the providers). In particular: that OpenAI stays silent during a real presentation, and how well Gemini follows the "stay silent" instruction.
+- Real-webcam accuracy from Phase 1 (checklist in `body-language-feature-guide.md`, which now also has a voice-mode checklist).
+
+## AI Presentation Coach, Phase 1: camera and basic body-language coach — implemented (2026-12-10)
+
+### Implemented
+- New menu item **AI Presentation Coach** (`/presentation`, Lucide `Presentation` icon, right after Voice Practice).
+- **Camera practice:** permission only after Start, video only, live mirrored preview, red "Camera on" indicator, Pause, Camera off, End practice, 2/5/10-minute timer that ends the session automatically. Clear messages for blocked permission, no camera, camera in use, unsupported browser, insecure address, camera disconnected and missing model files. All tracks stop and the models close on every exit path (end, time limit, camera off, leaving the page, closing the tab, hidden tab for 2 minutes, start failure).
+- **On-device computer vision** with MediaPipe Tasks Vision 1.3.0: Pose Landmarker (lite), Face Landmarker (expressions off), Hand Landmarker. GPU with CPU fallback; hands slow down or pause automatically on slow devices. Models are self-hosted via `npm run vision:setup` (SHA-256 checked, git-ignored).
+- **5-second calibration** of your neutral head position, face size and posture, so camera height doesn't count against you.
+- **Detected:** out of frame, off centre, too close/far, low light, looking down, head tilt, turned away, facing the camera, uneven shoulders, slumping, leaning in, leaning sideways, a lot of movement / very still, hands visible, hand on face, gesture amount (experimental), sitting/standing (only when hips and knees are visible). Each is "unknown" when the needed landmarks aren't visible, and unknowns never produce tips.
+- **Live tips** with sustain times, a 12-second minimum gap, 45-second per-tip cooldown, one tip at a time, occasional positive notes for measured good behaviour, and a mute option.
+- **Illustrated male/female coach** (original SVG, same pose data for both) that shows the recommended posture and switches to the pose that fixes the current tip; gentle gesture animation (respects reduced motion). **Body language guide** tab with 8 good-vs-avoid comparisons, usable without the camera. Coach choice saved in Settings.
+- **Session summary:** what went well, up to three things to work on (each quoting the measured number), every measured value, exercises, data quality (good / limited / insufficient) and plain-language limitations. Saved (numbers only) and listed under **Past sessions**, with delete.
+- Scenarios: self-introduction, interview answer, project status update, technical explanation, business idea, production incident, free practice, each with talking points.
+- How to Use guide section, Settings option, docs: `body-language-coach-architecture.md`, `body-language-feature-guide.md`, `camera-privacy-and-security.md`, `future-enhancements.md`.
+- Backend: `presentation_sessions` table + `user_settings.presentation_coach` (migration `0006`), `POST/GET/DELETE /api/presentation/sessions`.
+- Also fixed a pre-existing type error in the unused `SentencePracticePage.tsx` that made `npm run build` fail.
+
+### Tests
+- Backend: **175 passing** (`pytest`). New: create/get/list/delete, validation of every field, unknown metric fields dropped, analysed time capped, beacon (text/plain) saves, coach setting, migration 0006 up and down.
+- Frontend: **137 passing** (`npm test`). New: head-pose, shoulder, stance and condition geometry; calibration; motion speed; feedback timing (sustain, grace, cooldowns, gap, positive notes, mute); summary percentages, data quality and limitations; camera hook (video only, every error type, stop, unmount, late grant, disconnect); page (coach choice saved, guide, blocked camera, missing models, full session saving a numbers-only summary with the camera stopped). Typecheck, lint and production build pass.
+- **Real MediaPipe run in headless Chrome** with a fake camera playing a test video (upright, tilted 16°, dark, empty frame): models loaded from `public/mediapipe`, face/shoulders detected, the right tips fired (uneven shoulders, head tilted, low light, out of frame), and the summary matched the video (≈20% head tilt, ≈21% uneven shoulders, 17% low light, left the frame 3 times). Camera tracks were `ended` after End practice and after navigating away mid-session, and the left-page summary was saved.
+
+### Not yet verified
+- Accuracy on a real person with a real laptop webcam and lighting. Please run the 5-minute checklist in `body-language-feature-guide.md`; thresholds live in `frontend/src/services/vision/config.ts` and can be tuned from your results.
+- Speed on your laptop: in the test environment (software graphics) hand tracking paused itself; on a normal laptop GPU it should keep running.
+
+### Known limitations
+- Laptop webcams usually see only head and shoulders, so sitting/standing and hand feedback often show "not visible".
+- Head direction is not eye contact. No emotion, confidence or personality assessment (by design).
+- Gesture amount is experimental. Repetitive-gesture detection is not implemented (see `future-enhancements.md`).
+- Light/dark theme is Phase 3; new components use the existing colour tokens and `--coach-*` variables so they will follow it.
+
 ## Phase 4: Gemini, provider switching and writing practice — implemented (2026-12-08)
 
 ### Implemented

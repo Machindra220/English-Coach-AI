@@ -83,6 +83,12 @@ SQLAlchemy 2.0 async with only portable types; Alembic migrations (`render_as_ba
 ### 13. Writing practice (Phase 4)
 `WritingService` sends the text (with its type and audience) to the selected provider with a strict schema and stores the original, three improved versions, explained changes, word suggestions and exercises. Exercise answers equal to the model answer (ignoring case and punctuation) are accepted without an AI call; others are judged by the provider's small feedback model.
 
+### 14. AI Presentation Coach (body language)
+A camera-only module (`/presentation`) that runs MediaPipe Pose, Face and Hand Landmarker **in the browser**, turns landmarks into observable conditions (head direction, shoulder level, slumping, leaning, framing, light, hands), shows live tips with sustain times and cooldowns, and saves a numbers-only summary to `presentation_sessions`. No frames or images leave the browser. Phase 2 voice modes (interview, presentation, meeting) run the normal voice session alongside with hidden `pc_*` topics, link it via `practice_session_id`, reuse its communication report, and add an evidence-checked AI improvement plan written by the background runner from the stored numbers, report and transcript. Details: [body-language-coach-architecture.md](body-language-coach-architecture.md).
+
+### 15. Light and dark theme
+One theme system for the whole app (`frontend/src/theme/`). Colours are CSS variables in `styles/index.css`; a `.dark` class on `<html>` swaps their values, and Tailwind's `dark:` variant is mapped to that class (`@custom-variant dark`). The preference (`light`, `dark` or `system`) is stored in `localStorage` under `english-coach.theme`; `system` follows `prefers-color-scheme` live. An inline script in `index.html` applies the class and `color-scheme` before React loads, so there is no flash. Components use tokens only (no hard-coded colours); charts read their colours from `useChartTheme()`. New UI should use the tokens (`bg-surface`, `text-muted-foreground`, `border-border`, …) so it works in both themes.
+
 ## Adding another provider
 Add `ai_providers/<name>/` implementing `RealtimeVoiceProvider` and `TextAIProvider`, register it in `registry.py`, add prices to `pricing.py`, and (if the browser protocol differs) a transport in `frontend/src/services/voice/` selected by `connection.transport`.
 
@@ -106,3 +112,6 @@ Add `ai_providers/<name>/` implementing `RealtimeVoiceProvider` and `TextAIProvi
 | `backend/app/services/analysis_service.py`, `practice_service.py` | Reports; sentence practice (speech, attempts, status) |
 | `frontend/src/components/coaching/` | Report view, correction card, listen button, report badge |
 | `frontend/src/hooks/useRecorder.ts` | Records one short practice clip in memory |
+| `frontend/src/pages/PresentationCoachPage.tsx`, `hooks/useCamera.ts`, `hooks/useBodyAnalysis.ts` | AI Presentation Coach page, camera and analysis loop |
+| `frontend/src/services/vision/`, `components/presentation/` | On-device body-language analysis, live tips, summary; illustrated coach |
+| `backend/app/services/presentation_service.py`, `api/routes/presentation.py` | Stores presentation summaries |

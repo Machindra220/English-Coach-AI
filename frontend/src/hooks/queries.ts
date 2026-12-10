@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/endpoints";
-import type { PracticeStatus, UserSettings, VocabularyStatus, Writing, WritingKind } from "@/types/api";
+import type { PracticeStatus, PresentationMode, PresentationSessionIn, UserSettings, VocabularyStatus, Writing, WritingKind } from "@/types/api";
 
 export const queryKeys = {
   catalog: ["catalog"] as const,
@@ -16,6 +16,8 @@ export const queryKeys = {
   comparison: ["comparison"] as const,
   writingList: (limit: number) => ["writing", "list", limit] as const,
   writing: (id: number) => ["writing", id] as const,
+  presentationList: (limit: number) => ["presentation", "list", limit] as const,
+  presentation: (id: number) => ["presentation", id] as const,
 };
 
 export const useCatalog = () => useQuery({ queryKey: queryKeys.catalog, queryFn: api.catalog, staleTime: Infinity });
@@ -152,6 +154,58 @@ export function useCheckExercise(id: number) {
       qc.setQueryData<Writing>(queryKeys.writing(id), (old) =>
         old ? { ...old, exercises: old.exercises.map((e) => (e.index === result.exercise.index ? result.exercise : e)) } : old,
       );
+    },
+  });
+}
+
+export const usePresentationSessions = (limit = 10) =>
+  useQuery({ queryKey: queryKeys.presentationList(limit), queryFn: () => api.presentationSessions(limit) });
+
+const PLAN_BUSY = ["waiting", "pending", "running"];
+
+/** Polls every 3 s while the improvement plan or communication report is still being written. */
+export const usePresentationSession = (id: number | null) =>
+  useQuery({
+    queryKey: queryKeys.presentation(id ?? -1),
+    queryFn: () => api.presentationSession(id as number),
+    enabled: id != null,
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (!d) return false;
+      return PLAN_BUSY.includes(d.plan_status) || ["pending", "running"].includes(d.report_status ?? "") ? 3000 : false;
+    },
+  });
+
+export const usePresentationProgress = (mode?: PresentationMode, days?: number) =>
+  useQuery({ queryKey: ["presentation", "progress", mode ?? "", days ?? 0], queryFn: () => api.presentationProgress(mode, days) });
+
+export function useRetryPresentationPlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.retryPresentationPlan(id),
+    onSuccess: (saved) => qc.setQueryData(queryKeys.presentation(saved.id), saved),
+  });
+}
+
+export function useSavePresentationSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: PresentationSessionIn) => api.savePresentationSession(data),
+    onSuccess: (saved) => {
+      qc.setQueryData(queryKeys.presentation(saved.id), saved);
+      void qc.invalidateQueries({ queryKey: ["presentation", "list"] });
+      void qc.invalidateQueries({ queryKey: ["presentation", "progress"] });
+    },
+  });
+}
+
+export function useDeletePresentationSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deletePresentationSession(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["presentation", "list"] });
+      void qc.invalidateQueries({ queryKey: ["presentation", "progress"] });
     },
   });
 }

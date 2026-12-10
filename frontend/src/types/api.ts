@@ -60,6 +60,7 @@ export interface UserSettings {
   analysis_model: string;
   auto_analyze: boolean;
   store_audio: boolean;
+  presentation_coach: CoachGender;
 }
 
 export type ProviderKeyStatus = "valid" | "invalid" | "unchecked" | "not_configured";
@@ -486,4 +487,204 @@ export interface ExerciseResult {
   suggestion: string | null;
   model_answer: string;
   exercise: WritingExercise;
+}
+
+// ---------- AI Presentation Coach ----------
+
+export type CoachGender = "male" | "female";
+export type PresentationScenario =
+  | "free"
+  | "self_introduction"
+  | "project_update"
+  | "technical_explanation"
+  | "business_idea"
+  | "incident_explanation"
+  | "interview_answer"
+  | "client_presentation"
+  | "product_demo"
+  | "short_speech"
+  | "standup_update";
+export type PresentationEndReason = "completed" | "time_limit" | "user_ended" | "camera_stopped" | "left_page" | "error";
+export type PresentationDataQuality = "good" | "limited" | "insufficient";
+export type PresentationArea = "framing" | "head" | "posture" | "movement" | "hands" | "lighting";
+
+export interface PresentationMetrics {
+  framing: {
+    face_visible_pct: number | null;
+    centered_pct: number | null;
+    too_close_pct: number | null;
+    too_far_pct: number | null;
+    out_of_frame_events: number;
+    low_light_pct: number | null;
+  };
+  head: {
+    available: boolean;
+    facing_camera_pct: number | null;
+    looking_down_pct: number | null;
+    head_tilt_pct: number | null;
+    looking_away_pct: number | null;
+  };
+  posture: {
+    available: boolean;
+    shoulders_level_pct: number | null;
+    uneven_shoulders_pct: number | null;
+    leaning_in_pct: number | null;
+    slumped_pct: number | null;
+    leaning_side_pct: number | null;
+    stance: "sitting" | "standing" | "unknown";
+  };
+  movement: {
+    available: boolean;
+    level: "still" | "natural" | "restless" | null;
+    restless_pct: number | null;
+    still_pct: number | null;
+  };
+  hands: {
+    available: boolean;
+    visible_pct: number | null;
+    gesture_level: "limited" | "natural" | "a_lot" | null;
+    active_gesture_pct: number | null;
+    hand_on_face_events: number;
+  };
+}
+
+export interface PresentationImprovement {
+  area: PresentationArea;
+  observation: string;
+  suggestion: string;
+}
+
+export type PresentationMode = "camera_only" | "interview" | "presentation" | "meeting";
+export type VoicePresentationMode = Exclude<PresentationMode, "camera_only">;
+export type PresentationPlanStatus = "none" | "waiting" | "pending" | "running" | "completed" | "failed" | "skipped";
+export type PresentationTopicKey =
+  | "self_introduction"
+  | "technical_project"
+  | "business_idea"
+  | "production_incident"
+  | "status_update"
+  | "client_pitch"
+  | "product_demo"
+  | "public_speech";
+export type MeetingScenarioKey =
+  | "project_update"
+  | "technical_issue"
+  | "delay"
+  | "stakeholder_questions"
+  | "risks"
+  | "daily_standup"
+  | "giving_feedback"
+  | "negotiation"
+  | "client_call";
+export type InterviewType = "general" | "technical" | "behavioural";
+
+/** Sent with POST /sessions for Presentation Coach voice modes. */
+export interface PresentationVoiceOptions {
+  mode: VoicePresentationMode;
+  interview_type?: InterviewType;
+  role?: string | null;
+  presentation_topic?: PresentationTopicKey | null;
+  meeting_scenario?: MeetingScenarioKey | null;
+  topic?: string | null;
+}
+
+export interface PresentationPlanPoint {
+  point: string;
+  evidence_type: "camera" | "transcript" | "report";
+  evidence: string;
+  suggestion?: string | null;
+}
+
+export interface PresentationPlan {
+  summary: string;
+  clarity: string;
+  professionalism: string;
+  did_well: PresentationPlanPoint[];
+  improve: PresentationPlanPoint[];
+  body_language_exercises: string[];
+  speaking_exercises: string[];
+  next_session: { mode: PresentationMode; topic: string; duration_min: number; reason: string } | null;
+  camera_limited: string[];
+  communication_available: boolean;
+}
+
+export interface PresentationSessionIn {
+  scenario: PresentationScenario;
+  topic: string | null;
+  posture_mode: "sitting" | "standing";
+  coach: CoachGender;
+  planned_duration_sec: number;
+  duration_sec: number;
+  analysed_sec: number;
+  end_reason: PresentationEndReason;
+  data_quality: PresentationDataQuality;
+  started_at: string;
+  metrics: PresentationMetrics;
+  highlights: string[];
+  improvements: PresentationImprovement[];
+  exercises: string[];
+  tips_shown: number;
+  client_version: string;
+  mode?: PresentationMode;
+  practice_session_id?: number | null;
+}
+
+export interface PresentationSessionSummary {
+  id: number;
+  scenario: PresentationScenario;
+  topic: string | null;
+  posture_mode: "sitting" | "standing";
+  coach: CoachGender;
+  duration_sec: number;
+  analysed_sec: number;
+  data_quality: PresentationDataQuality;
+  end_reason: PresentationEndReason;
+  started_at: string;
+  created_at: string;
+  mode: PresentationMode;
+  practice_session_id: number | null;
+  plan_status: PresentationPlanStatus;
+}
+
+export interface PresentationSession extends PresentationSessionSummary {
+  planned_duration_sec: number;
+  metrics: PresentationMetrics;
+  highlights: string[];
+  improvements: PresentationImprovement[];
+  exercises: string[];
+  tips_shown: number;
+  client_version: string;
+  plan: PresentationPlan | null;
+  plan_error: string | null;
+  plan_model: string | null;
+  plan_cost_usd: number | null;
+  /** Status of the linked communication report, if any. */
+  report_status: string | null;
+}
+
+export interface PresentationProgressPoint {
+  id: number;
+  started_at: string;
+  mode: PresentationMode;
+  data_quality: PresentationDataQuality;
+  duration_sec: number;
+  facing_camera_pct: number | null;
+  looking_down_pct: number | null;
+  shoulders_level_pct: number | null;
+  out_of_frame_per_min: number | null;
+}
+
+export interface PresentationProgress {
+  sessions: number;
+  usable_sessions: number;
+  practice_minutes: number;
+  this_month_minutes: number;
+  last_month_minutes: number;
+  points: PresentationProgressPoint[];
+  frequent_areas: { area: PresentationArea; sessions: number }[];
+}
+
+export interface PresentationSessionList {
+  items: PresentationSessionSummary[];
+  total: number;
 }

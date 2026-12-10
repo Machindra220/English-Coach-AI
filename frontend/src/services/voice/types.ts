@@ -47,6 +47,11 @@ export interface VoiceTransport {
   setMicEnabled(enabled: boolean): void;
   /** Stop the assistant mid-reply (used by Pause). */
   interruptAssistant(): void;
+  /**
+   * Ask the coach to speak now, with a short cue it should act on (AI Presentation Coach:
+   * "Take questions" after the learner finishes presenting). Optional for transports.
+   */
+  requestResponse?(cue: string): void;
   /** Close everything. Safe to call more than once. */
   disconnect(): void;
   subscribe(listener: (event: VoiceEvent) => void): () => void;

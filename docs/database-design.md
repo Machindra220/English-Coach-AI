@@ -105,3 +105,14 @@ The learner's mistakes and their status (this is the mistake history). `user_id`
 `submission_id` (cascade), `exercise_index`, `answer`, `is_correct`, `feedback`, `suggestion`, `created_at`.
 
 Gemini needs no new columns: sessions already store `provider`, and Gemini keys use `ai_provider_configs` like OpenAI keys.
+
+## AI Presentation Coach (migration `0006_presentation_coach`)
+
+### presentation_sessions
+`user_id` (cascade), `scenario`, `topic`, `posture_mode` (sitting / standing), `coach` (female / male), `planned_duration_sec`, `duration_sec`, `analysed_sec`, `end_reason`, `data_quality` (good / limited / insufficient), `metrics_json` (framing, head, posture, movement and hands percentages and counts), `highlights_json`, `improvements_json` (area, observation, suggestion), `exercises_json`, `tips_shown`, `client_version`, `started_at`, `created_at`. Index on `(user_id, started_at)`. **No images, video or landmarks are stored.**
+
+### Phase 2 (migration `0007_presentation_voice`)
+`presentation_sessions` gains `mode` (camera_only / interview / presentation / meeting, default camera_only), `practice_session_id` (nullable FK to `practice_sessions`, `ON DELETE SET NULL`, indexed: the voice conversation recorded alongside, whose transcript and report are reused), `plan_status` (none / waiting / pending / running / completed / failed / skipped), `plan_json`, `plan_error`, `plan_model`, `plan_input_tokens`, `plan_output_tokens`, `plan_cost_usd`. Voice sessions use hidden topic keys `pc_interview`, `pc_presentation`, `pc_meeting` (no schema change).
+
+### user_settings
+New column `presentation_coach` (`female` default): which illustrated coach to show.

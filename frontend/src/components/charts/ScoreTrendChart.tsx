@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ScorePoint } from "@/types/api";
-import { CHART, SCORE_SERIES, shortDate } from "./chartTheme";
+import { shortDate, useChartTheme } from "./chartTheme";
 
 /** Grammar, vocabulary and fluency per analysed session, with a table view. */
 export function ScoreTrendChart({ points, height = 240 }: { points: ScorePoint[]; height?: number }) {
+  const CHART = useChartTheme();
+  const SCORE_SERIES = CHART.scoreSeries;
   const [asTable, setAsTable] = useState(false);
   const data = points.map((p, i) => ({ ...p, idx: i + 1, label: shortDate(p.date) }));
   return (
@@ -84,6 +86,8 @@ export function ScoreTrendChart({ points, height = 240 }: { points: ScorePoint[]
 }
 
 function ScoreTooltip({ active, payload }: { active?: boolean; payload?: { payload: ScorePoint & { label: string } }[] }) {
+  const CHART = useChartTheme();
+  const SCORE_SERIES = CHART.scoreSeries;
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (

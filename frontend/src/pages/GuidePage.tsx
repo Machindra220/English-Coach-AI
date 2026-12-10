@@ -4,6 +4,8 @@ import {
   BarChart3,
   BookOpen,
   CalendarCheck,
+  Camera,
+  ClipboardList,
   History,
   KeyRound,
   LifeBuoy,
@@ -11,8 +13,11 @@ import {
   Mic,
   NotebookPen,
   PenLine,
+  Presentation,
   ShieldCheck,
   Sparkles,
+  SunMoon,
+  TrendingUp,
 } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,6 +48,11 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>English Coach AI uses your own AI account (“bring your own key”). You pay the provider directly, usually a few cents per session.</p>
+        <p className="text-sm text-muted-foreground">
+          Starting the app: run the backend (<code>uvicorn app.main:app --port 8000</code> in <code>backend</code>) and the frontend (
+          <code>npm run dev</code> in <code>frontend</code>), then open http://localhost:5173. The first time, also run <code>npm install</code>{" "}
+          and <code>npm run vision:setup</code> in <code>frontend</code>; the README has the full steps.
+        </p>
         <Steps>
           <li>
             Open <b>Settings</b> and choose an <b>AI provider</b>: OpenAI or Google Gemini.
@@ -199,7 +209,171 @@ const SECTIONS: Section[] = [
           <b>Progress Analytics</b> shows weekly speaking time, score trends for grammar, vocabulary and fluency, your most frequent
           mistakes (and whether each is improving), and practice recommendations.
         </li>
+        <li>
+          Body-language progress is in <b>AI Presentation Coach → Progress</b> (see section 12). Progress Analytics links to it.
+        </li>
         <li>All numbers come from your own sessions. Nothing is estimated or made up.</li>
+      </Tips>
+    ),
+  },
+  {
+    id: "camera-setup",
+    title: "9. Set up the AI Presentation Coach",
+    icon: Camera,
+    link: { to: "/presentation", label: "Open AI Presentation Coach" },
+    body: (
+      <>
+        <p>
+          The <b>AI Presentation Coach</b> watches your posture, head position, camera framing and hands while you speak, and gives calm
+          tips. The camera is analysed in your browser, on this computer.
+        </p>
+        <Steps>
+          <li>
+            <b>Once per computer</b> (after downloading the app): in the <code>frontend</code> folder run <code>npm install</code>, then{" "}
+            <code>npm run vision:setup</code>. This installs the camera library and the body-language models (about 17 MB). If you skip it, the
+            page shows this command instead of starting.
+          </li>
+          <li>
+            Open the app at <b>http://localhost:5173</b>. Browsers only allow the camera and microphone on <code>localhost</code> or HTTPS.
+          </li>
+          <li>
+            Use Chrome or Edge, close other apps that use the camera (Teams, Zoom), and allow the camera when the browser asks. Voice modes
+            also ask for the microphone.
+          </li>
+          <li>
+            Place the camera at eye level, face a window or lamp (not with a bright window behind you), and sit about an arm's length away so
+            your head and shoulders fit in the picture. Sit a little further back if you want hand feedback.
+          </li>
+          <li>
+            Open <b>Before you start</b> on the Practice tab for a 30-second checklist, and read the <b>Body language guide</b> tab: each card
+            shows the good posture, what to avoid, and why it matters.
+          </li>
+        </Steps>
+        <Tip>
+          After <code>git pull</code> run <code>npm install</code> again in <code>frontend</code> (and <code>pip install -r requirements.txt</code>{" "}
+          in <code>backend</code>). You only need <code>npm run vision:setup</code> again on a fresh copy of the app.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "presentation",
+    title: "10. Practise on camera",
+    icon: Presentation,
+    link: { to: "/presentation", label: "Start a practice" },
+    body: (
+      <>
+        <p>Pick a mode on the Practice tab:</p>
+        <Tips>
+          <li>
+            <b>Interview practice</b> (5, 10 or 15 min): the coach interviews you for the role you type, one question at a time with a
+            follow-up. Choose <b>General</b>, <b>Technical</b> or <b>Behavioural (STAR)</b>, where follow-ups ask for the missing part of your
+            answer: situation, task, action or result.
+          </li>
+          <li>
+            <b>Presentation practice</b> (2, 5 or 10 min talk + 3 min questions): 8 topics, such as introducing yourself, a technical project,
+            a client pitch, a product demo or a short speech. The coach listens silently until you press <b>Take questions</b>, then asks 2 or
+            3 audience questions.
+          </li>
+          <li>
+            <b>Business meeting practice</b> (5, 10 or 15 min): the coach plays a manager, stakeholder, teammate or client in 9 scenarios,
+            including a project update, a delay, a daily stand-up, giving feedback, negotiating a deadline and a client call.
+          </li>
+          <li>
+            <b>Free practice (camera only)</b> (2, 5 or 10 min): body-language tips only. No microphone, no AI, no cost. Pick a scenario
+            for talking points, such as a stand-up update or a product demo.
+          </li>
+        </Tips>
+        <p>The first three modes use your AI provider and API key, like Voice Practice. Without a key, only Free practice starts.</p>
+        <Steps>
+          <li>Choose the topic, length, sitting or standing, and a male or female coach. The coach shows the recommended posture.</li>
+          <li>
+            Press <b>Start camera</b>. Sit or stand upright for 5 seconds while the app learns your neutral position, so your camera height
+            doesn't count against you. In voice modes the AI coach then greets you.
+          </li>
+          <li>
+            Speak through the talking points or answer the coach. A tip appears only when the camera really sees something, at most every 12
+            seconds, and waits while the coach is talking. Press <b>Why?</b> on a tip to see why it matters, or mute tips.
+          </li>
+          <li>
+            Use <b>Pause</b> if you're interrupted. <b>End practice</b> stops the camera and microphone. A red <b>Camera on</b> (and{" "}
+            <b>Mic on</b>) indicator shows whenever they are live.
+          </li>
+        </Steps>
+        <Tip>
+          A laptop camera usually sees your head and shoulders only, so hand and sitting/standing feedback may say “not visible”. That is
+          normal. Head direction is not the same as eye contact: look at the camera lens, not at your own picture.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "presentation-report",
+    title: "11. Read your presentation report",
+    icon: ClipboardList,
+    body: (
+      <>
+        <Tips>
+          <li>
+            <b>Free practice</b> shows a body-language summary: what went well, up to three things to work on (each with the measured number),
+            every measurement, exercises, and a data-quality note (good, limited or not enough data).
+          </li>
+          <li>
+            <b>Voice modes</b> give three tabs. <b>Improvement plan</b>: an AI summary, strengths, improvements, exercises and a suggested next
+            session (<b>Set it up</b> fills it in for you). <b>Body language</b>: the camera summary. <b>Communication</b>: the usual grammar,
+            vocabulary and fluency feedback. The plan appears a minute or two after the communication report.
+          </li>
+          <li>
+            Every point in the plan is based on a real measurement, the report, or your exact words. Anything that can't be checked is removed.
+            If the plan fails, press <b>Try again</b>.
+          </li>
+          <li>
+            All sessions are kept under <b>Past sessions</b>, where you can reopen or delete them. Voice-mode conversations also appear in
+            Practice History.
+          </li>
+        </Tips>
+      </>
+    ),
+  },
+  {
+    id: "presentation-progress",
+    title: "12. Track your body-language progress",
+    icon: TrendingUp,
+    link: { to: "/presentation?tab=progress", label: "See body-language progress" },
+    body: (
+      <>
+        <p>
+          The <b>Progress</b> tab in AI Presentation Coach shows your sessions, practice time, this month compared with last month, and the
+          areas that come up most often.
+        </p>
+        <Tips>
+          <li>
+            The chart shows, per session, how often you faced the camera, kept your shoulders level, and looked down (lower is better). Press{" "}
+            <b>Show as table</b> for the exact numbers.
+          </li>
+          <li>Filter by mode and by 30 days, 90 days or all time.</li>
+          <li>
+            Sessions marked “not enough data” are counted but not drawn, and a measurement the camera couldn't take shows as a gap, not a zero.
+            The chart appears after 3 usable sessions.
+          </li>
+        </Tips>
+      </>
+    ),
+  },
+  {
+    id: "theme",
+    title: "13. Light and dark theme",
+    icon: SunMoon,
+    link: { to: "/settings", label: "Appearance settings" },
+    body: (
+      <Tips>
+        <li>
+          Press the sun or moon button at the bottom of the menu (top right on a phone) to switch the whole app between light and dark.
+        </li>
+        <li>
+          In <b>Settings → Appearance</b> you can also pick <b>System</b>, which follows your computer's light or dark setting.
+        </li>
+        <li>The app follows your system theme until you choose one, and then remembers your choice on this browser.</li>
       </Tips>
     ),
   },
@@ -213,6 +387,7 @@ const SECTIONS: Section[] = [
         <li>10 min: one voice session on a topic you need for work.</li>
         <li>5 min: read the report, then practise 3 sentences in the Mistake Notebook.</li>
         <li>3 min: check one real email or message in Writing Practice.</li>
+        <li>Twice a week, instead of the voice session: a 5-minute interview or presentation in AI Presentation Coach.</li>
       </Steps>
     ),
   },
@@ -225,6 +400,15 @@ const SECTIONS: Section[] = [
         <li>Your API keys are encrypted on this computer's backend and are never sent to the browser.</li>
         <li>Audio is not recorded or stored. Only the text transcript of each session is saved, on this computer.</li>
         <li>Your speech and text are sent to the provider you chose, to run the conversation and write feedback.</li>
+        <li>
+          The Presentation Coach analyses your camera in the browser. No video or images are recorded, stored or sent to any AI provider; only
+          summary numbers (such as “facing the camera 84% of the time”) are saved on this computer. The camera starts only when you press
+          Start camera and stops when you end, leave the page or close the tab.
+        </li>
+        <li>
+          In the Presentation Coach's voice modes, your voice goes to your AI provider as in Voice Practice. The AI never sees the camera; the
+          improvement plan is written from the stored numbers, the report and your transcript.
+        </li>
         <li>Cost figures are estimates from token counts. Your provider's billing page shows the real charges.</li>
       </Tips>
     ),
@@ -237,6 +421,21 @@ const SECTIONS: Section[] = [
       <Tips>
         <li>
           <b>“Key rejected”</b>: create a new key, and check that billing (OpenAI) or the Generative Language API (Gemini) is enabled.
+        </li>
+        <li>
+          <b>Presentation Coach says model files are missing</b>: run <code>npm run vision:setup</code> in the frontend folder once, then
+          restart the app.
+        </li>
+        <li>
+          <b>Presentation Coach page fails to load after an update</b>: run <code>npm install</code> in the frontend folder and restart{" "}
+          <code>npm run dev</code>.
+        </li>
+        <li>
+          <b>Tips seem wrong or too frequent</b>: check the light and that your head and shoulders are in the picture, and stay still during
+          the 5-second calibration. Tips stop for anything the camera can't see clearly.
+        </li>
+        <li>
+          <b>Camera blocked or busy</b>: allow the camera in the browser's site settings and close other apps that use it (Teams, Zoom).
         </li>
         <li>
           <b>The coach doesn't hear me</b>: allow the microphone in the browser's site settings, and check the right mic is selected in

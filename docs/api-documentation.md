@@ -58,6 +58,7 @@ All errors use one shape:
   ```
   `Cache-Control: no-store`. Rate limited. Any other active session of the user is marked `interrupted`.
 
+- AI Presentation Coach voice modes add `"presentation": {"mode": "interview"|"presentation"|"meeting", "interview_type": "general"|"technical", "role": "≤120", "presentation_topic": "self_introduction"|"technical_project"|"business_idea"|"production_incident"|"status_update", "meeting_scenario": "project_update"|"technical_issue"|"delay"|"stakeholder_questions"|"risks", "topic": "≤200"}` with the hidden `topic_key` `pc_interview` / `pc_presentation` / `pc_meeting` (they must match, otherwise 422 `invalid_topic`). Presentation mode with OpenAI creates the session with `turn_detection.create_response: false` and `interrupt_response: false`. Hidden topics are not listed by `GET /catalog`.
 - `POST /sessions/{id}/messages` body `{"messages":[{"provider_item_id":"item_1","role":"user","text":"...","is_complete":true,"sequence":2,"spoken_at":"..."}]}` (1–100 messages) → `{"saved": n}`. Idempotent per `provider_item_id`; a later, longer or completed version replaces an earlier one. Empty text is ignored. Allowed while active and for 5 minutes after the end.
 - `POST /sessions/{id}/usage` body `{"provider_response_id":"resp_1","kind":"response"|"transcription","input_text_tokens":..,"input_audio_tokens":..,"input_cached_tokens":..,"output_text_tokens":..,"output_audio_tokens":..,"audio_seconds":..}` → 204. Idempotent.
 - `POST /sessions/{id}/heartbeat` → 204 (409 if ended).
@@ -125,3 +126,43 @@ All errors use one shape:
 - `GET /writing?limit=20&offset=0` → `{items: [{id, kind, preview, mistake_count, created_at}], total, repeated_mistakes: [{key, label, count, submissions}]}` (categories found in 2+ texts).
 - `GET /writing/{id}`, `DELETE /writing/{id}` (204).
 - `POST /writing/{id}/exercises/{index}/attempts` body `{"answer": "..."}` → `{is_correct, feedback, suggestion, model_answer, exercise}`.
+
+## AI Presentation Coach
+
+Only numeric summaries are sent: no images, video or landmarks.
+
+- `POST /presentation/sessions` → 201. Body:
+  ```json
+  {
+    "scenario": "self_introduction",          // free | self_introduction | interview_answer | project_update | technical_explanation | business_idea | incident_explanation | client_presentation | product_demo | short_speech | standup_update
+    "topic": "New team intro",                 // optional, ≤200
+    "posture_mode": "sitting",                 // sitting | standing
+    "coach": "female",                         // female | male
+    "planned_duration_sec": 120, "duration_sec": 118, "analysed_sec": 110.5,
+    "end_reason": "time_limit",                // completed | time_limit | user_ended | camera_stopped | left_page | error
+    "data_quality": "limited",                 // good | limited | insufficient
+    "started_at": "2026-12-10T08:00:00Z",
+    "metrics": {
+      "framing": {"face_visible_pct": 96, "centered_pct": 88, "too_close_pct": 0, "too_far_pct": 3, "out_of_frame_events": 1, "low_light_pct": 0},
+      "head": {"available": true, "facing_camera_pct": 81, "looking_down_pct": 12, "head_tilt_pct": 4, "looking_away_pct": 5},
+      "posture": {"available": true, "shoulders_level_pct": 90, "uneven_shoulders_pct": 6, "leaning_in_pct": 8, "slumped_pct": 2, "leaning_side_pct": 1, "stance": "unknown"},
+      "movement": {"available": true, "level": "natural", "restless_pct": 4, "still_pct": 30},
+      "hands": {"available": false, "visible_pct": 6, "gesture_level": null, "active_gesture_pct": null, "hand_on_face_events": 0}
+    },
+    "highlights": ["..."],                     // ≤5, each ≤300 chars
+    "improvements": [{"area": "head", "observation": "...", "suggestion": "..."}],   // ≤6; area: framing|head|posture|movement|hands|lighting
+    "exercises": ["..."],                      // ≤8
+    "tips_shown": 3, "client_version": "pc-2.0",
+    "mode": "interview",                       // camera_only (default) | interview | presentation | meeting
+    "practice_session_id": 12                  // optional: the voice session recorded alongside
+  }
+  ```
+  `practice_session_id` must be your own session with the matching hidden topic (422 `invalid_link`, 404 if missing) and not already linked (409 `already_linked`); camera-only practice can't have one. With a link, the communication report is requested if needed (even with auto-analysis off) and the improvement plan is queued after it.
+  Percentages are 0–100 or `null` (not measured). Unknown metric fields are dropped. `analysed_sec` is capped at `duration_sec`. Rate limited (20/minute). Also accepted as `text/plain` JSON via `keepalive`/`sendBeacon` when the page closes.
+- `GET /presentation/sessions?limit=20&offset=0` → `{items: [{id, scenario, topic, posture_mode, coach, duration_sec, analysed_sec, data_quality, end_reason, started_at, created_at, mode, practice_session_id, plan_status}], total}` (newest first).
+- `GET /presentation/sessions/{id}` → the full session (as posted, plus `id`, `created_at`, `plan_status` (`none|waiting|pending|running|completed|failed|skipped`), `plan`, `plan_error`, `plan_model`, `plan_cost_usd`, `report_status` of the linked communication report). `plan`: `{summary, clarity, professionalism, did_well: [{point, evidence_type: camera|transcript|report, evidence}], improve: [{…, suggestion}], body_language_exercises, speaking_exercises, next_session: {mode, topic, duration_min, reason}, camera_limited: [metric keys not measured], communication_available}`. Points whose evidence can't be checked are removed before saving.
+- `POST /presentation/sessions/{id}/plan` → 202, writes the plan again (409 `no_voice` for camera-only sessions). Returns the session.
+- `DELETE /presentation/sessions/{id}` → 204.
+- `GET /presentation/progress?mode=&days=` (Phase 3) → `{sessions, usable_sessions, practice_minutes, this_month_minutes, last_month_minutes, points: [{id, started_at, mode, data_quality, duration_sec, facing_camera_pct, looking_down_pct, shoulders_level_pct, out_of_frame_per_min}], frequent_areas: [{area, sessions}]}`. `mode` is optional (`camera_only|interview|presentation|meeting`), `days` 1–3650 (omit for all time). Points are oldest first and leave out sessions with `insufficient` data; a value is `null` when it wasn't measured. `frequent_areas`: top 6 improvement areas by number of sessions.
+- Voice sessions (`POST /sessions` `presentation` object, Phase 3 values): `interview_type` `general|technical|behavioural`; `presentation_topic` adds `client_pitch|product_demo|public_speech`; `meeting_scenario` adds `daily_standup|giving_feedback|negotiation|client_call`.
+- `GET/PUT /settings` include `presentation_coach` (`female` | `male`).

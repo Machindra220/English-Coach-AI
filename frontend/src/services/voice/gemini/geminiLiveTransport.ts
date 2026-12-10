@@ -196,6 +196,10 @@ export class GeminiLiveTransport implements VoiceTransport {
     if (!enabled) this.send({ realtimeInput: { audioStreamEnd: true } });
   }
 
+  requestResponse(cue: string) {
+    this.send({ realtimeInput: { text: cue } });
+  }
+
   interruptAssistant() {
     this.audio?.stopPlayback();
     if (this.assistant) this.dropAudioUntilTurnEnd = true;

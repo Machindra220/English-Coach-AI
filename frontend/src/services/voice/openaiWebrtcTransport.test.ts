@@ -127,6 +127,21 @@ describe("OpenAIWebRTCTransport", () => {
     expect(types).toContain("output_audio_buffer.clear");
   });
 
+  it("requestResponse adds a system cue and asks for a reply, but not while the coach is speaking", async () => {
+    const { pc, transport, stream } = setup();
+    await transport.connect({ connection: sessionStart.connection, micStream: stream, audioElement: fakeAudio() });
+    pc.dc.sent.length = 0;
+    transport.requestResponse("Ask your questions now.");
+    const sent = pc.dc.sent.map((s) => JSON.parse(s));
+    expect(sent.map((e) => e.type)).toEqual(["conversation.item.create", "response.create"]);
+    expect(sent[0].item).toMatchObject({ role: "system", content: [{ type: "input_text", text: "Ask your questions now." }] });
+
+    pc.dc.sent.length = 0;
+    transport.onServerMessage(JSON.stringify({ type: "output_audio_buffer.started" }));
+    transport.requestResponse("again");
+    expect(pc.dc.sent).toEqual([]);
+  });
+
   it("emits disconnected when the connection fails, and waits out brief drops", async () => {
     vi.useFakeTimers();
     try {
