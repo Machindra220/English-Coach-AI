@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import ValidationError
 
-from app.api.deps import analysis_service, current_user_id, get_runner, session_service
+from app.api.deps import analysis_service, current_user_id, get_runner, presentation_plan_service, session_service
 from app.schemas.coaching import ReportOut
 from app.services.analysis_service import AnalysisService
 from app.core.errors import AppError
@@ -16,6 +16,7 @@ from app.schemas.sessions import (
     SessionStartOut,
     UsageIn,
 )
+from app.services.presentation_plan_service import PresentationPlanService
 from app.services.session_service import SessionService
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -81,6 +82,7 @@ async def end_session(
     user_id: int = Depends(current_user_id),
     svc: SessionService = Depends(session_service),
     analysis: AnalysisService = Depends(analysis_service),
+    plans: PresentationPlanService = Depends(presentation_plan_service),
     runner=Depends(get_runner),
 ):
     # Accepts JSON from fetch() and text/plain from navigator.sendBeacon() on tab close.
@@ -97,6 +99,12 @@ async def end_session(
             report = None
         if report is not None and report.status == "pending":
             runner.enqueue(report.id)
+    # A Presentation Coach practice saved before its voice conversation closed can continue now.
+    reports, plan_ids = await plans.on_voice_end(session_id)
+    for report_id in reports:
+        runner.enqueue(report_id)
+    for pres_id in plan_ids:
+        runner.enqueue_plan(pres_id)
     return detail
 
 

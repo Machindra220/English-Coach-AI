@@ -14,7 +14,8 @@ from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.time import as_utc, utcnow
 from app.models import ConversationMessage, PracticeSession, UsageRecord
-from app.prompts.catalog import LEVELS_BY_KEY, TOPICS_BY_KEY
+from app.prompts.catalog import LEVELS_BY_KEY, PRESENTATION_TOPIC_BY_MODE, TOPICS_BY_KEY
+from app.prompts.presentation_coach import PRESENTATION_PROMPT_VERSION, VoiceModeDetails, build_presentation_instructions
 from app.prompts.coach import PROMPT_VERSION, build_coach_instructions, build_transcription_prompt
 from app.repositories.sessions import SessionRepository
 from app.repositories.users import UserRepository
@@ -75,6 +76,29 @@ class SessionService:
         if topic is None:
             raise AppError(f"Unknown topic: {data.topic_key}", code="invalid_topic", status_code=422)
         level = LEVELS_BY_KEY[data.level]
+        # Presentation Coach topics need their mode details, and only they may have them.
+        pc = data.presentation
+        if topic.hidden and (pc is None or PRESENTATION_TOPIC_BY_MODE[pc.mode] != topic.key):
+            raise AppError("This topic is only available in the AI Presentation Coach.", code="invalid_topic", status_code=422)
+        if pc is not None and not topic.hidden:
+            raise AppError("Presentation options need a Presentation Coach topic.", code="invalid_topic", status_code=422)
+        if pc is not None:
+            instructions = build_presentation_instructions(
+                VoiceModeDetails(
+                    mode=pc.mode,
+                    interview_type=pc.interview_type,
+                    role=pc.role,
+                    presentation_topic=pc.presentation_topic,
+                    meeting_scenario=pc.meeting_scenario,
+                    topic=pc.topic,
+                ),
+                level,
+                data.duration_min,
+            )
+            prompt_version = PRESENTATION_PROMPT_VERSION
+        else:
+            instructions = build_coach_instructions(topic, level, data.duration_min)
+            prompt_version = PROMPT_VERSION
         settings = await UserRepository(self.db).get_settings(user_id)
         if settings is None:
             raise NotFoundError("Settings not found.")
@@ -92,7 +116,7 @@ class SessionService:
 
         config = RealtimeSessionConfig(
             model=settings.realtime_model,
-            instructions=build_coach_instructions(topic, level, data.duration_min),
+            instructions=instructions,
             voice=settings.voice,
             transcription_model=settings.transcription_model,
             speech_speed=level.speech_speed,
@@ -100,6 +124,8 @@ class SessionService:
             noise_reduction=NOISE_REDUCTION_BY_MIC.get(settings.mic_type, "far_field"),
             ttl_seconds=self.client_secret_ttl,
             safety_identifier=hashlib.sha256(f"english-coach-user-{user_id}".encode()).hexdigest()[:32],
+            # Presentation mode: the learner talks uninterrupted until they ask for questions.
+            auto_respond=not (pc is not None and pc.mode == "presentation"),
         )
         try:
             creds = await provider.create_realtime_credentials(api_key, config)
@@ -124,7 +150,7 @@ class SessionService:
                 level=level.key,
                 planned_duration_min=data.duration_min,
                 status="active",
-                prompt_version=PROMPT_VERSION,
+                prompt_version=prompt_version,
                 started_at=now,
                 last_activity_at=now,
             )

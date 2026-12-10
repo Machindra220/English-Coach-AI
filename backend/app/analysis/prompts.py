@@ -3,7 +3,7 @@
 Bump ANALYSIS_PROMPT_VERSION when the wording or schema changes meaningfully.
 """
 
-from app.prompts.catalog import LEVELS_BY_KEY, TOPICS, TOPICS_BY_KEY
+from app.prompts.catalog import LEVELS_BY_KEY, TOPICS_BY_KEY, VOICE_TOPICS
 
 ANALYSIS_PROMPT_VERSION = "analysis-v1"
 
@@ -83,7 +83,7 @@ def _str(desc: str) -> dict:
 
 
 def analysis_schema() -> dict:
-    topic_keys = [t.key for t in TOPICS]
+    topic_keys = [t.key for t in VOICE_TOPICS]
     correction = {
         "type": "object",
         "additionalProperties": False,
@@ -201,7 +201,7 @@ def build_user_prompt(topic_key: str, level: str, turns: list[tuple[str, str, in
     return (
         f"Conversation topic: {topic.title if topic else topic_key}\n"
         f"Learner's chosen level: {lv.title if lv else level}\n"
-        f"Allowed next_topic keys: {', '.join(t.key for t in TOPICS)}\n\n"
+        f"Allowed next_topic keys: {', '.join(t.key for t in VOICE_TOPICS)}\n\n"
         "Transcript (learner turns are numbered):\n"
         f"{transcript}"
     )

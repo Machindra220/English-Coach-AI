@@ -219,6 +219,10 @@ def build_session_payload(
         # Low eagerness gives learners time to think mid-sentence (up to ~8 s) before the coach replies.
         "turn_detection": {"type": "semantic_vad", "eagerness": "low"},
     }
+    if not config.auto_respond:
+        # Presentation mode: keep transcribing, but let the learner talk without the coach replying
+        # or being cut off; the browser sends response.create when they ask for questions.
+        audio_input["turn_detection"] |= {"create_response": False, "interrupt_response": False}
     audio_input["noise_reduction"] = {"type": config.noise_reduction} if config.noise_reduction else None
     return {
         "type": "realtime",

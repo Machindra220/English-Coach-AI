@@ -6,6 +6,8 @@ import { LoadError, Loading } from "@/components/QueryState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ThemePreference } from "@/theme/theme";
+import { useTheme } from "@/theme/useTheme";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -54,6 +56,7 @@ export function SettingsPage() {
           durations={catalog.data!.durations_min}
         />
         <FeedbackCard settings={settings.data!} analysisModels={providerCatalog.analysis_models} />
+        <AppearanceCard />
         <ComparisonCard />
         <CostCard pricing={catalog.data!.pricing} />
       </div>
@@ -210,6 +213,31 @@ function ApiKeyCard({ status, helpUrl }: { status: ProviderStatus; helpUrl: stri
   );
 }
 
+function AppearanceCard() {
+  const { preference, setPreference } = useTheme();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Appearance</CardTitle>
+        <CardDescription>Saved in this browser. You can also switch with the sun/moon button in the menu.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-5 sm:grid-cols-2">
+        <OptionSelect
+          id="theme"
+          label="Theme"
+          value={preference}
+          options={[
+            { value: "system", label: "Same as my system", hint: "Follows your computer's light or dark setting." },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          onChange={(v) => setPreference(v as ThemePreference)}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 function OptionSelect({
   id,
   label,
@@ -307,6 +335,17 @@ function VoicePreferencesCard({
             { value: "off", label: "Browser noise suppression", hint: "Uses your browser's noise suppression instead. Try this if words get cut off." },
           ]}
           onChange={(v) => set({ mic_type: v as UserSettings["mic_type"] })}
+          disabled={update.isPending}
+        />
+        <OptionSelect
+          id="presentation-coach"
+          label="Presentation coach"
+          value={settings.presentation_coach}
+          options={[
+            { value: "female", label: "Female coach", hint: "Illustrated coach shown in the AI Presentation Coach." },
+            { value: "male", label: "Male coach", hint: "Illustrated coach shown in the AI Presentation Coach." },
+          ]}
+          onChange={(v) => set({ presentation_coach: v as UserSettings["presentation_coach"] })}
           disabled={update.isPending}
         />
         <div className="flex flex-col gap-2">

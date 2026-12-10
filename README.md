@@ -33,9 +33,11 @@ It runs on your own computer and uses **your own** OpenAI or Google Gemini API k
 | **Feedback reports** | After each session: grammar, vocabulary and fluency scores, an estimated CEFR level, every mistake with your **original sentence** next to corrected, natural and professional versions, plain-English explanations, better word choices, repeated mistakes, exercises and a suggested next topic. |
 | **Mistake Notebook** | Every mistake from every session, searchable and filterable by type. Listen to the correct sentence, record yourself saying it, see a word-by-word comparison, and mark it as learned. |
 | **Vocabulary** | Words and phrases your coach suggested, with a spoken example sentence. Mark them as learned. |
+| **AI Presentation Coach** | Practise speaking on camera. On-device computer vision (MediaPipe, in your browser) checks posture, head position, framing and hands, gives calm live tips, and an illustrated male or female coach shows the recommended posture. A summary shows what went well and what to work on. Interview (general, technical, behavioural), presentation and business-meeting modes add the AI voice coach (interviewer, audience or stakeholder) and a combined report with an AI improvement plan. A Progress tab tracks your body language over time. **No video is recorded or sent anywhere.** |
 | **Writing Practice** | Paste a sentence, paragraph, email or chat message. See it side by side with corrected, natural and professional versions, with every change explained, plus three rewriting exercises built from your own mistakes. |
 | **Progress Analytics** | Practice streak, weekly speaking time, grammar / vocabulary / fluency trends, recurring mistakes (improving or getting worse) and personalised recommendations. All numbers come from your own sessions. |
 | **Two AI providers** | OpenAI Realtime or Google Gemini Live. Keep keys for both, switch any time, and compare them side by side with your own usage and costs. |
+| **Light and dark theme** | Switch with the sun/moon button in the menu or in Settings. Follows your system theme until you choose, and remembers your choice. |
 | **How to Use guide** | A step-by-step guide inside the app (menu → How to Use). |
 
 > Pronunciation is shown as "Not assessed": neither provider gives a reliable pronunciation score, so the app doesn't invent one.
@@ -117,6 +119,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```bash
 cd frontend
 npm install
+npm run vision:setup   # once: installs the AI Presentation Coach models (~17 MB) into public/mediapipe/
 npm run dev
 ```
 
@@ -176,6 +179,7 @@ Tip: set a monthly spending limit with your provider.
 - **API keys** are encrypted in the local database with `MASTER_KEY` from `backend/.env`. They are never sent to the browser, never logged, and never stored in browser storage.
 - **Keep `backend/.env` private.** It is listed in `.gitignore`, so it isn't committed. If you lose it or change `MASTER_KEY`, just enter your API keys again in Settings.
 - **Audio** is never recorded or stored. Practice recordings are sent for transcription and then discarded; only the transcript is kept.
+- **Camera (AI Presentation Coach):** analysed in your browser only. No video or images are recorded, stored or sent to any AI provider; only summary numbers are saved locally. In voice modes your voice goes to your AI provider as in Voice Practice, and the improvement plan sees only those summary numbers, your transcript and the report. See [camera privacy](docs/camera-privacy-and-security.md).
 - **What is sent to the provider:** your voice during a session, transcripts for feedback reports, and text you submit in Writing Practice.
 - **Your data stays on your computer**, in `backend/data/` (also ignored by git). To delete everything, stop the backend and delete that folder.
 - The backend listens only on `127.0.0.1` (this computer). Don't expose it to a network: it has no login because it is a single-user app.
@@ -187,6 +191,8 @@ Tip: set a monthly spending limit with your provider.
 | **"Key rejected"** | Create a new key. For OpenAI, check that billing is set up. For Gemini, make sure the key is from AI Studio and the Generative Language API is enabled. |
 | **"Your quota is used up"** | Add credit (OpenAI) or check your plan and limits (Gemini). |
 | **Microphone doesn't work** | Use `http://localhost:5173`. Allow the microphone in the browser's site settings (padlock icon in the address bar). Check the right microphone is selected in your system's sound settings. |
+| **Presentation Coach: "model files are not installed"** | Run `npm run vision:setup` in `frontend`, then restart `npm run dev`. |
+| **Presentation Coach: camera blocked or busy** | Allow the camera in the site settings (address bar) and close other apps using it (Teams, Zoom, another tab). |
 | **The coach misses some of my words** | Use earphones or a headset and set Microphone → "Headset or earbuds" in Settings. Try "Browser noise suppression" if words get cut off, or try the other provider. |
 | **The page shows "Failed to fetch" / can't reach the backend** | Make sure the backend terminal is running and shows `Application startup complete` on port 8000. |
 | **`MASTER_KEY` error on start** | Run `python -m scripts.init_env` in `backend` (with the virtual environment active). |
@@ -242,3 +248,4 @@ docs/                architecture, setup, API, database design, progress log
 - [API documentation](docs/api-documentation.md) (also live at http://127.0.0.1:8000/docs while the backend runs)
 - [Database design](docs/database-design.md)
 - [Development progress and known limitations](docs/development-progress.md)
+- AI Presentation Coach: [architecture](docs/body-language-coach-architecture.md), [feature guide](docs/body-language-feature-guide.md), [camera privacy](docs/camera-privacy-and-security.md), [future enhancements](docs/future-enhancements.md)

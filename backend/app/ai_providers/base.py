@@ -100,6 +100,9 @@ class RealtimeSessionConfig:
     noise_reduction: str | None = "far_field"
     ttl_seconds: int = 600
     safety_identifier: str | None = None
+    # False = the coach doesn't reply automatically when the learner pauses (presentation mode);
+    # the browser asks for a reply explicitly. Providers without this control ignore it.
+    auto_respond: bool = True
 
 
 @dataclass(frozen=True)

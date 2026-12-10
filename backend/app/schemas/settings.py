@@ -18,6 +18,7 @@ class SettingsOut(ApiModel):
     analysis_model: str
     auto_analyze: bool
     store_audio: bool
+    presentation_coach: str
 
 
 class SettingsUpdate(ApiModel):
@@ -30,6 +31,7 @@ class SettingsUpdate(ApiModel):
     mic_type: Literal["headset", "laptop", "off"] | None = None
     analysis_model: str | None = Field(default=None, min_length=1, max_length=80)
     auto_analyze: bool | None = None
+    presentation_coach: Literal["male", "female"] | None = None
 
 
 class ProviderStatusOut(ApiModel):

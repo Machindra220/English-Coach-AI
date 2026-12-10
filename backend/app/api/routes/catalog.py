@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.ai_providers.registry import ProviderRegistry
 from app.api.deps import get_registry
-from app.prompts.catalog import DURATIONS_MIN, LEVELS, TOPICS
+from app.prompts.catalog import DURATIONS_MIN, LEVELS, VOICE_TOPICS
 from app.schemas.catalog import CatalogOut, LevelOut, ModelOptionOut, ProviderCatalogOut, TopicOut
 from app.services.pricing import price_table_for_display
 
@@ -30,7 +30,7 @@ async def catalog(registry: ProviderRegistry = Depends(get_registry)) -> Catalog
         for i in registry.all_info()
     ]
     return CatalogOut(
-        topics=[TopicOut.model_validate(t) for t in TOPICS],
+        topics=[TopicOut.model_validate(t) for t in VOICE_TOPICS],
         levels=[LevelOut.model_validate(lv) for lv in LEVELS],
         durations_min=DURATIONS_MIN,
         providers=providers,

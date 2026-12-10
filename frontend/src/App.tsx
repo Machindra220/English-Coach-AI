@@ -5,6 +5,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PracticePage } from "@/pages/PracticePage";
+import { PresentationCoachPage } from "@/pages/PresentationCoachPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { MistakeNotebookPage } from "@/pages/MistakeNotebookPage";
 import { VocabularyPage } from "@/pages/VocabularyPage";
@@ -31,6 +32,7 @@ export function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="practice" element={<PracticePage />} />
+        <Route path="presentation" element={<PresentationCoachPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="history/:id" element={<SessionDetailPage />} />
         <Route path="mistakes" element={<MistakeNotebookPage />} />

@@ -56,6 +56,18 @@ describe("useVoiceSession", () => {
     expect(hook.result.current.state.result?.duration_seconds).toBe(42);
   });
 
+  it("passes presentation options to the backend and forwards a response request", async () => {
+    const { api, transport, hook } = setup();
+    const presentation = { mode: "presentation" as const, presentation_topic: "business_idea" as const };
+    await act(() => hook.result.current.start({ ...params, topic_key: "pc_presentation", presentation }));
+    expect(api.startSession).toHaveBeenCalledWith(expect.objectContaining({ topic_key: "pc_presentation", presentation }));
+    act(() => hook.result.current.requestResponse("cue"));
+    expect(transport.requestResponse).toHaveBeenCalledWith("cue");
+    act(() => hook.result.current.togglePause());
+    act(() => hook.result.current.requestResponse("cue2"));
+    expect(transport.requestResponse).toHaveBeenCalledTimes(1);
+  });
+
   it("shows live transcript deltas before the final text", async () => {
     const { transport, hook } = setup();
     await act(() => hook.result.current.start(params));

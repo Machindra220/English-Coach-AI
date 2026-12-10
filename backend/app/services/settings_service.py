@@ -30,6 +30,7 @@ async def ensure_default_user(db: AsyncSession, registry: ProviderRegistry) -> U
                 analysis_model=info.default_analysis_model,
                 auto_analyze=True,
                 store_audio=False,
+                presentation_coach="female",
             )
         )
     await db.commit()

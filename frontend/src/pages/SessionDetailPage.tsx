@@ -97,7 +97,7 @@ function Fact({ label, value, hint, mono }: { label: string; value: string; hint
   );
 }
 
-function ReportPanel({ session }: { session: SessionDetail }) {
+export function ReportPanel({ session }: { session: SessionDetail }) {
   const active = session.status === "active";
   const { data: report, isLoading, error } = useReport(session.id, !active);
   const request = useRequestReport(session.id);

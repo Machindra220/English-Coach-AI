@@ -31,5 +31,7 @@ class UserSettings(TimestampMixin, Base):
     analysis_model: Mapped[str] = mapped_column(String(80), nullable=False, default="gpt-6.1-terra", server_default="gpt-6.1-terra")
     auto_analyze: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     store_audio: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # AI Presentation Coach: which illustrated coach demonstrates body language.
+    presentation_coach: Mapped[str] = mapped_column(String(20), nullable=False, default="female", server_default="female")
 
     user: Mapped[User] = relationship(back_populates="settings", lazy="raise")

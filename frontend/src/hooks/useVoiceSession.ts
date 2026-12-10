@@ -13,7 +13,7 @@ import { ApiError } from "@/services/api/client";
 import { createTransport as defaultCreateTransport } from "@/services/voice/createTransport";
 import { TranscriptSync } from "@/services/voice/transcriptSync";
 import { VoiceConnectError, type Role, type VoiceEvent, type VoiceTransport } from "@/services/voice/types";
-import type { EndReason, LevelKey, SessionDetail, SessionSummary } from "@/types/api";
+import type { EndReason, LevelKey, PresentationVoiceOptions, SessionDetail, SessionSummary } from "@/types/api";
 
 export type VoiceStatus = "idle" | "requesting_mic" | "connecting" | "live" | "ending" | "ended" | "error";
 export type Activity = "listening" | "user_speaking" | "thinking" | "assistant_speaking";
@@ -50,6 +50,8 @@ export interface StartParams {
   topic_key: string;
   level: LevelKey;
   duration_min: number;
+  /** AI Presentation Coach voice modes (interview, presentation, meeting). */
+  presentation?: PresentationVoiceOptions;
   /**
    * Browser-side noise suppression. Off by default because OpenAI applies its own noise
    * reduction tuned to the microphone type; doing both can clip quiet or accented syllables.
@@ -444,6 +446,12 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
     if (audioRef.current) audioRef.current.volume = Math.min(1, Math.max(0, volume));
   }, []);
 
+  /** Ask the coach to speak now (Presentation Coach "Take questions"). */
+  const requestResponse = useCallback((cue: string) => {
+    if (stateRef.current.status !== "live" || stateRef.current.paused) return;
+    transportRef.current?.requestResponse?.(cue);
+  }, []);
+
   const stop = useCallback(() => end("user_ended"), [end]);
   const cancel = useCallback(() => end("user_ended"), [end]);
   const dismissNotice = useCallback(() => dispatch({ type: "notice", notice: null }), []);
@@ -516,5 +524,5 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
     };
   }, [end]);
 
-  return { state, start, stop, cancel, toggleMute, togglePause, setVolume, dismissNotice, reset };
+  return { state, start, stop, cancel, toggleMute, togglePause, setVolume, dismissNotice, reset, requestResponse };
 }

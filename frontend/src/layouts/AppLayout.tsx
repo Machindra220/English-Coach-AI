@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/theme/ThemeToggle";
 import { NAV_ITEMS } from "./navigation";
 
 function Brand() {
@@ -63,12 +64,15 @@ export function AppLayout() {
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface px-3 py-5 lg:flex">
         <Brand />
         <NavList />
-        <p className="mt-auto px-2 text-xs text-muted-foreground">Runs locally on your computer.</p>
+        <div className="mt-auto flex flex-col gap-2">
+          <ThemeToggle showLabel className="justify-start" />
+          <p className="px-2 text-xs text-muted-foreground">Runs locally on your computer.</p>
+        </div>
       </aside>
 
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <div className="absolute inset-0 bg-black/20" onClick={() => setOpen(false)} />
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-64 flex-col gap-6 bg-surface px-3 py-5 shadow-xl">
             <div className="flex items-center justify-between">
               <Brand />
@@ -77,6 +81,7 @@ export function AppLayout() {
               </button>
             </div>
             <NavList onNavigate={() => setOpen(false)} />
+            <ThemeToggle showLabel className="mt-auto justify-start" />
           </div>
         </div>
       )}
@@ -86,7 +91,8 @@ export function AppLayout() {
           <button className="rounded-md p-1.5 hover:bg-muted" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu className="size-5" />
           </button>
-          <span className="text-sm font-semibold">English Coach AI</span>
+          <span className="flex-1 text-sm font-semibold">English Coach AI</span>
+          <ThemeToggle />
         </header>
         <main className={cn("flex-1 overflow-y-auto", focusMode ? "" : "")}>
           <Outlet />

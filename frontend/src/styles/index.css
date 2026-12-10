@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark theme: `.dark` on <html> (set before first paint by index.html, then by src/theme). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
@@ -7,7 +10,7 @@
   --color-surface: #ffffff;
   --color-foreground: #0f172a;
   --color-muted: #f4f4f5;
-  --color-muted-foreground: #64748b;
+  --color-muted-foreground: #586377;
   --color-border: #e4e4e7;
   --color-ring: #6366f1;
 
@@ -16,11 +19,11 @@
   --color-primary-soft: #eef2ff;
   --color-primary-foreground: #ffffff;
 
-  --color-success: #059669;
+  --color-success: #047857;
   --color-success-soft: #ecfdf5;
   --color-warning: #b45309;
   --color-warning-soft: #fffbeb;
-  --color-danger: #dc2626;
+  --color-danger: #c62020;
   --color-danger-soft: #fef2f2;
 
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.04);
@@ -30,6 +33,70 @@
     0% { transform: scale(1); opacity: 0.5; }
     100% { transform: scale(1.5); opacity: 0; }
   }
+}
+
+/* AI Presentation Coach illustration palette (kept separate so a dark theme can override it). */
+:root {
+  --coach-skin: #e7b48f;
+  --coach-hair: #3f2d23;
+  --coach-features: #3b2a21;
+  --coach-jacket: #334155;
+  --coach-jacket-alt: #1f5f6b;
+  --coach-shirt: #f8fafc;
+  --coach-tie: #4f46e5;
+  --coach-trousers: #475569;
+  --coach-shoes: #1f2937;
+  --coach-desk-top: #cbd5e1;
+  --coach-desk: #e2e8f0;
+  --coach-frame-bg: #f1f5f9;
+  --coach-guide: #94a3b8;
+  --coach-outline: rgb(15 23 42 / 0.22);
+  --coach-lapel: rgb(0 0 0 / 0.16);
+  --coach-shade: rgb(0 0 0 / 0.08);
+  --coach-shade-strong: rgb(120 60 30 / 0.35);
+  --coach-chair: #cbd5e1;
+}
+
+/* Dark theme values: same token names, chosen for the dark surface (not an automatic inversion). */
+.dark {
+  --color-background: #0f1116;
+  --color-surface: #171a21;
+  --color-foreground: #e6e8ee;
+  --color-muted: #222631;
+  --color-muted-foreground: #9aa3b5;
+  --color-border: #2c313d;
+  --color-ring: #818cf8;
+
+  --color-primary: #818cf8;
+  --color-primary-hover: #a5b4fc;
+  --color-primary-soft: #252a4d;
+  --color-primary-foreground: #0f1116;
+
+  --color-success: #34d399;
+  --color-success-soft: #11291f;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #2c2310;
+  --color-danger: #f87171;
+  --color-danger-soft: #331b1d;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.25);
+
+  --coach-shirt: #e8edf3;
+  --coach-desk-top: #3b4252;
+  --coach-desk: #2a303c;
+  --coach-frame-bg: #1f242e;
+  --coach-guide: #6b7689;
+  --coach-outline: rgb(0 0 0 / 0.55);
+  --coach-lapel: rgb(0 0 0 / 0.22);
+  --coach-chair: #323846;
+}
+
+/* Smooth colour change, only while the theme is being switched. */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease !important;
 }
 
 @layer base {

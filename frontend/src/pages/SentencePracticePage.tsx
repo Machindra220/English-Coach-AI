@@ -29,7 +29,7 @@ export function SentencePracticePage() {
   const sessionParam = Number(params.get("session"));
   const sessionId = Number.isFinite(sessionParam) && sessionParam > 0 ? sessionParam : undefined;
   const [tab, setTab] = useState<Tab>("to_practice");
-  const { data, isLoading, error } = usePracticeItems(tab, sessionId);
+  const { data, isLoading, error } = usePracticeItems(tab, { sessionId });
 
   return (
     <PageContainer>

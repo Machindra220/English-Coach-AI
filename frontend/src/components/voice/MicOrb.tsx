@@ -52,8 +52,8 @@ export function MicOrb(props: MicOrbProps) {
           data-activity={live ? activity : status}
           className={cn(
             "relative flex size-28 items-center justify-center rounded-full shadow-lg transition-all duration-300 sm:size-32",
-            assistant && "scale-105 bg-primary text-white",
-            user && "scale-105 bg-success text-white",
+            assistant && "scale-105 bg-primary text-primary-foreground",
+            user && "scale-105 bg-success text-surface",
             !assistant && !user && (live ? "bg-surface text-primary ring-1 ring-border" : "bg-surface text-muted-foreground ring-1 ring-border"),
           )}
         >

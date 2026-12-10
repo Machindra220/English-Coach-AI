@@ -9,6 +9,8 @@ from app.core.config import Settings
 from app.core.crypto import SecretBox
 from app.services.analysis_service import AnalysisService
 from app.services.practice_service import PracticeService
+from app.services.presentation_plan_service import PresentationPlanService
+from app.services.presentation_service import PresentationService
 from app.services.vocabulary_service import VocabularyService
 from app.services.writing_service import WritingService
 from app.services.provider_service import ProviderService
@@ -98,6 +100,18 @@ def writing_service(
     box: SecretBox = Depends(get_box),
 ) -> WritingService:
     return WritingService(db, registry, box)
+
+
+def presentation_service(db: AsyncSession = Depends(get_db)) -> PresentationService:
+    return PresentationService(db)
+
+
+def presentation_plan_service(
+    db: AsyncSession = Depends(get_db),
+    registry: ProviderRegistry = Depends(get_registry),
+    box: SecretBox = Depends(get_box),
+) -> PresentationPlanService:
+    return PresentationPlanService(db, registry, box)
 
 
 def get_runner(request: Request):

@@ -27,6 +27,7 @@ export class FakeTransport implements VoiceTransport {
   connect = vi.fn((o: ConnectOptions) => this.connectImpl(o));
   setMicEnabled = vi.fn();
   interruptAssistant = vi.fn();
+  requestResponse = vi.fn();
   disconnect = vi.fn();
   subscribe(l: (e: VoiceEvent) => void) {
     this.listeners.add(l);

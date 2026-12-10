@@ -8,6 +8,7 @@ import {
   Mic,
   NotebookPen,
   PenLine,
+  Presentation,
   Settings,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/practice", label: "Voice Practice", icon: Mic },
+  { to: "/presentation", label: "AI Presentation Coach", icon: Presentation },
   { to: "/history", label: "Practice History", icon: History },
   { to: "/mistakes", label: "Mistake Notebook", icon: NotebookPen },
   { to: "/vocabulary", label: "Vocabulary", icon: BookOpen },
