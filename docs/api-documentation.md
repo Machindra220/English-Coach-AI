@@ -25,6 +25,26 @@ All errors use one shape:
 | `practice_started` | 409 | Re-analysis refused because you already practised this report's sentences |
 | `unsupported_audio` / `audio_too_large` / `empty_recording` | 415 / 413 / 422 | Bad practice recording |
 
+## Authentication
+
+Every endpoint except `/api/health` and `/api/auth/*` needs a valid sign-in cookie and returns `401 {"error":{"code":"not_authenticated"}}` without one.
+
+**CSRF:** login, register and `/auth/me` return `csrf_token`. Every POST/PUT/DELETE made with a session cookie (except login and register) must send it as the `X-CSRF-Token` header, or gets `403 csrf_failed`. State-changing requests from another website are rejected with `403 cross_site_blocked`.
+
+**Limits and errors:** bodies over 1 MB (recordings: 5 MB) get `413 payload_too_large`; more than 120 changes a minute from one address get `429 rate_limited`. Validation errors are `422 {"error":{"code":"validation_error","message","fields":[{field,message}]}}` and never include the submitted values. Unknown paths: `404 not_found`. API responses carry `Cache-Control: no-store` and security headers.
+
+| Method | Path | Body | Result |
+| --- | --- | --- | --- |
+| GET | `/api/auth/config` | | `{registration_mode, needs_setup}` |
+| POST | `/api/auth/login` | `{email, password, remember}` | `200 {id, name, email, csrf_token}` + `Set-Cookie`. Wrong email or password: `401 invalid_credentials` (same for both). Too many failures: `429 login_throttled` |
+| POST | `/api/auth/register` | `{name, email, password, invite_code?, remember}` | `201 {id, name, email, csrf_token}` + cookie. Errors: `400 invalid_invite`, `403 registration_closed`, `409 email_taken`, `422 weak_password` / validation, `429 rate_limited` |
+| POST | `/api/auth/logout` | | `204`, session revoked, cookie cleared |
+| GET | `/api/auth/me` | | `{id, name, email, csrf_token}` or `401` |
+| PATCH | `/api/auth/me` | `{name}` | `200 {id, name, email, csrf_token}`. Only the name can change here (email and other fields: `422`) |
+| POST | `/api/auth/password` | `{current_password, new_password}` | `200 {id, name, email, csrf_token}` + a new session cookie. Every other session of the account is revoked. Errors: `400 wrong_password`, `422 weak_password`, `429 rate_limited` (5 attempts per 15 minutes) |
+
+Unknown fields in login, register, profile and password bodies are rejected with 422. Profile and password changes need the CSRF token like any other change.
+
 ## Health and catalog
 
 - `GET /health` → `{"status":"ok","database":"ok"}`

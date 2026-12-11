@@ -17,13 +17,13 @@ type Handler = (init: RequestInit | undefined) => { status?: number; body?: unkn
 
 /** Installs a fetch mock keyed by "METHOD /api/path". */
 export function mockBackend(routes: Record<string, Handler | object>) {
-  const calls: { key: string; url: string; body: unknown }[] = [];
+  const calls: { key: string; url: string; body: unknown; headers: Record<string, string> }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
     const key = `${(init?.method ?? "GET").toUpperCase()} ${url.split("?")[0]}`;
     const raw = init?.body;
     const body = raw == null ? undefined : typeof raw === "string" ? JSON.parse(raw) : raw;
-    calls.push({ key, url, body });
+    calls.push({ key, url, body, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
     const route = routes[key];
     if (!route) return new Response(JSON.stringify({ error: { code: "not_found", message: key } }), { status: 404 });
     const res = typeof route === "function" ? (route as Handler)(init) : { body: route };

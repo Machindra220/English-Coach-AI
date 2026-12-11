@@ -688,3 +688,42 @@ export interface PresentationSessionList {
   items: PresentationSessionSummary[];
   total: number;
 }
+
+export interface ProfileIn {
+  name: string;
+}
+
+export interface PasswordChangeIn {
+  current_password: string;
+  new_password: string;
+}
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  /** Sent back on every change; kept in memory only. */
+  csrf_token?: string;
+}
+
+export type RegistrationMode = "invite" | "open" | "closed";
+
+export interface AuthConfig {
+  registration_mode: RegistrationMode;
+  /** True when no account can sign in yet (fresh install, or old data not claimed). */
+  needs_setup: boolean;
+}
+
+export interface LoginIn {
+  email: string;
+  password: string;
+  remember: boolean;
+}
+
+export interface RegisterIn {
+  name: string;
+  email: string;
+  password: string;
+  invite_code?: string;
+  remember: boolean;
+}

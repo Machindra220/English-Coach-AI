@@ -116,3 +116,14 @@ Gemini needs no new columns: sessions already store `provider`, and Gemini keys 
 
 ### user_settings
 New column `presentation_coach` (`female` default): which illustrated coach to show.
+
+## Authentication (migration 0008)
+
+| Table / columns | Purpose |
+| --- | --- |
+| `users.email` (unique, lower-case), `password_hash` (Argon2id), `is_active`, `last_login_at`, `password_changed_at` | Sign-in. Empty email/password = the pre-login local user until claimed with `scripts.create_user --claim-existing`; such a user cannot sign in |
+| `auth_sessions` (`user_id`, `token_hash` unique, `remember`, `last_seen_at`, `expires_at`, `revoked_at`, `user_agent`) | One row per sign-in. Only the SHA-256 fingerprint of the cookie token is stored |
+| `invites` (`code_hash` unique, `note`, `expires_at`, `used_at`, `used_by_user_id`) | Single-use invite codes, stored as fingerprints |
+| `login_attempts` (`email_hash`, `ip`, `created_at`) | Failed sign-ins for temporary throttling; rows older than the window are deleted |
+
+Before any migration, the SQLite file is backed up to `backend/data/backups/` (newest 5 kept).

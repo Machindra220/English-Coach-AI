@@ -123,9 +123,21 @@ npm run vision:setup   # once: installs the AI Presentation Coach models (~17 MB
 npm run dev
 ```
 
-### 4. Open the app
+### 4. Create your account
 
-Go to **http://localhost:5173**.
+In a new terminal, in the `backend` folder with the virtual environment active:
+
+```bash
+python -m scripts.create_user --email you@example.com --name "Your Name"
+```
+
+Type a password twice (typing is hidden). **Upgrading from a version without sign-in?** Add `--claim-existing` so your existing history, reports and saved API keys become yours, and run `pip install -r requirements.txt` first. See [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md).
+
+To let someone else use the app, create an invite code with `python -m scripts.invite` and send it to them; they enter it on the **Create an account** page.
+
+### 5. Open the app
+
+Go to **http://localhost:5173** and sign in.
 
 Use `localhost`, not your computer's network address: browsers only allow microphone access on `localhost` or HTTPS.
 
@@ -182,7 +194,9 @@ Tip: set a monthly spending limit with your provider.
 - **Camera (AI Presentation Coach):** analysed in your browser only. No video or images are recorded, stored or sent to any AI provider; only summary numbers are saved locally. In voice modes your voice goes to your AI provider as in Voice Practice, and the improvement plan sees only those summary numbers, your transcript and the report. See [camera privacy](docs/camera-privacy-and-security.md).
 - **What is sent to the provider:** your voice during a session, transcripts for feedback reports, and text you submit in Writing Practice.
 - **Your data stays on your computer**, in `backend/data/` (also ignored by git). To delete everything, stop the backend and delete that folder.
-- The backend listens only on `127.0.0.1` (this computer). Don't expose it to a network: it has no login because it is a single-user app.
+- **Accounts:** every page and API needs a sign-in. Passwords are hashed with Argon2id; the sign-in lives in an HttpOnly cookie that page scripts can't read; each user only sees their own data and API keys. Registration needs an invite code by default. See [authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md).
+- **Web security:** CSRF tokens on every change, a Content-Security-Policy and other security headers, request size and rate limits. See the [security review](docs/SECURITY_REVIEW.md).
+- The backend listens only on `127.0.0.1` (this computer). Before putting it on the internet, follow the production deployment guide (coming in the final phase).
 
 ## Troubleshooting
 
@@ -247,5 +261,8 @@ docs/                architecture, setup, API, database design, progress log
 - [Setup guide](docs/setup-guide.md)
 - [API documentation](docs/api-documentation.md) (also live at http://127.0.0.1:8000/docs while the backend runs)
 - [Database design](docs/database-design.md)
+- [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md)
+- [Local setup with sign-in](docs/LOCAL_SETUP.md)
+- [Security review](docs/SECURITY_REVIEW.md) and [security configuration](docs/SECURITY_CONFIGURATION.md)
 - [Development progress and known limitations](docs/development-progress.md)
 - AI Presentation Coach: [architecture](docs/body-language-coach-architecture.md), [feature guide](docs/body-language-feature-guide.md), [camera privacy](docs/camera-privacy-and-security.md), [future enhancements](docs/future-enhancements.md)

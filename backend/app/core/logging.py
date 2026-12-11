@@ -13,7 +13,12 @@ _SECRET_PATTERNS = [
     re.compile(r"AIza[0-9A-Za-z_\-]{20,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{8,}"),
 ]
-_SENSITIVE_KEYS = {"api_key", "apikey", "authorization", "client_secret", "master_key", "encrypted_api_key"}
+_SENSITIVE_KEYS = {
+    "api_key", "apikey", "authorization", "client_secret", "master_key", "encrypted_api_key",
+    # Login: never log passwords, session tokens, cookies or invite codes.
+    "password", "new_password", "current_password", "password_hash", "token", "token_hash", "session_token",
+    "cookie", "set-cookie", "set_cookie", "invite_code", "code_hash",
+}
 _STD_ATTRS = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
 
 

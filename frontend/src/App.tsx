@@ -14,6 +14,11 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { GuidePage } from "@/pages/GuidePage";
 import { WritingPracticePage } from "@/pages/WritingPracticePage";
 import { ApiError } from "@/services/api/client";
+import { AuthProvider } from "@/auth/AuthProvider";
+import { RequireAuth } from "@/auth/RequireAuth";
+import { LoginPage } from "@/pages/LoginPage";
+import { RegisterPage } from "@/pages/RegisterPage";
+import { AccountPage } from "@/pages/AccountPage";
 
 export function createQueryClient() {
   return new QueryClient({
@@ -29,7 +34,15 @@ export function createQueryClient() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        }
+      >
         <Route index element={<DashboardPage />} />
         <Route path="practice" element={<PracticePage />} />
         <Route path="presentation" element={<PresentationCoachPage />} />
@@ -42,6 +55,7 @@ export function AppRoutes() {
         <Route path="writing" element={<WritingPracticePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="guide" element={<GuidePage />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
@@ -60,7 +74,9 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AppRoutes />
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );

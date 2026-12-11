@@ -1,5 +1,67 @@
 # Development progress
 
+## Login and security, Phase 3: motivational sign-in page and account — implemented (2026-12-11)
+
+### Implemented
+- **Split-screen sign-in and create-account pages:** photo with dark gradient, "English Coach AI", the headline "Speak Better. Think Clearly. Grow Confidently.", supporting line and a rotating motivational message (still when reduced motion is on). Compact photo banner on phones and tablets. Works in light and dark themes.
+- **Photo:** royalty-free (Unsplash License, by Flipsnack), saved locally as optimized WebP (78 KB desktop, 36 KB mobile, responsive `srcset`), credit in `AUTHENTICATION_ARCHITECTURE.md` and on the page.
+- **Account menu:** click your name in the sidebar (or the phone menu) for your name and email, Account settings and Log out. Keyboard friendly.
+- **Account page (`/account`):** change your name; email shown read-only; change password (current password, live hints, confirm). Changing the password signs out every other device and keeps this browser signed in with a fresh session.
+- **Backend:** `PATCH /api/auth/me` and `POST /api/auth/password` (CSRF protected, strict bodies, 5 attempts per 15 minutes).
+- **Fix:** the "Create an account" link on the sign-in page could disappear right after the page loaded (the first "who am I" check cleared the page's cached settings). It now stays.
+- **How to Use** guide and `LOCAL_SETUP.md` explain the account page.
+
+### Tests
+- Backend: **276 passing** (+8): name change, blank name and extra fields refused, login and CSRF required, password change signs out other devices and keeps this one, wrong current password, password rules, rate limit, password never echoed.
+- Frontend: **182 passing** (+6): account menu (keyboard and Escape), save name, local password checks, password change switches to the new CSRF token, wrong current password shown on the field, sign-in page shows the headline, message and a local decorative photo. Typecheck, lint and build pass.
+- **Browser run** (Chrome): sign-in page at 1440, 1920, 820 (tablet) and 390 (phone) wide in light and dark, no sideways scrolling, right image size picked; message rotates and stays still with reduced motion; full account flow with two devices (the other device was signed out after the password change); phone menu; logout from the menu; no Content-Security-Policy violations in development and production builds.
+
+### Not yet verified
+- On your own phone and browser (please open the sign-in page once in each theme).
+
+
+## Login and security, Phase 2: security hardening — implemented (2026-12-11)
+
+### Implemented
+- **CSRF tokens:** every POST/PUT/DELETE made with a session cookie must send `X-CSRF-Token` = HMAC-SHA256 of the session token (key derived from `MASTER_KEY` with HKDF; nothing new in the database). Returned by login, register and `/auth/me`, kept in memory by the frontend, sent automatically (including the tab-close save, now `fetch` keepalive only). A stale token is refreshed once and the request retried. Login/register exempt (Origin check covers them).
+- **Security headers:** backend responses get a strict CSP (`default-src 'none'`), nosniff, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CORP, no `Server` header, HSTS only in production over HTTPS. The page gets a Content-Security-Policy, Permissions-Policy (camera/microphone for this site only), frame protection and COOP from `frontend/securityHeaders.ts`, served by Vite dev and `vite preview`. The inline theme script moved to `public/theme-init.js`, so production needs no inline scripts.
+- **Limits:** 1 MB request bodies (5 MB for practice recordings), checked by header and while streaming; 120 changes per minute per address.
+- **Errors:** validation errors use the standard error shape and never echo submitted values; 404/405 in the same shape; rate-limit events logged.
+- **Production mode:** API docs and OpenAPI off; `CORS_ORIGINS=*` refused; credentials in CORS only in split-origin mode.
+- **Dependencies:** `pip-audit` and `npm audit` clean; `.github/dependabot.yml` for weekly pip and npm checks.
+- **Docs:** `SECURITY_REVIEW.md`, `SECURITY_CONFIGURATION.md`; updated architecture, API docs, setup guide, README, `.env.example`.
+
+### Tests
+- Backend: **268 passing** (+15): CSRF required, wrong, per-session, exempt sign-in, logout and tab-close save; headers and HSTS; docs off in production; size limit by header and streamed; recordings allowed; write rate limit; validation errors don't echo values; 404/405 shape; wildcard CORS refused.
+- Frontend: **176 passing** (+6): CSRF header on changes and the keepalive save, stale-token refresh, page policy contents, theme script loaded from a file. Typecheck, lint and build pass.
+- **Browser run under the real policies** (Chrome, development and production builds): sign-in; a change without the token is refused; logout through the app sends the token; AI Presentation Coach camera with the real MediaPipe models ran (pose detection started, no policy violations); Gemini audio worklet from a blob loads; requests to `api.openai.com` and the Gemini WebSocket are allowed by the policy (the test network itself blocks those hosts); a request to another site is blocked.
+
+### Not yet verified
+- Real OpenAI/Gemini voice sessions and the real webcam (please run one of each).
+
+## Login and security, Phase 1: authentication foundation — implemented (2026-12-11)
+
+### Implemented
+- **Sign-in for every page and API.** Database-backed sessions with a random token in an HttpOnly, SameSite=Lax cookie (`Secure` automatically on HTTPS, `__Host-` name in production). Only the token's SHA-256 fingerprint is stored. All routes except `/api/health` and `/api/auth/*` are mounted behind `Depends(current_user)`; `current_user_id` now comes from the session instead of a fixed local user.
+- **Passwords:** Argon2id (`argon2-cffi` 25.1, RFC 9106 defaults), 10 to 128 characters, common-password list, no email name, no repeats. Generic "Email or password is incorrect" with equal timing for unknown emails.
+- **Sessions:** 12 h (browser session) or 30 days with "Remember me", 7-day idle limit, new token on every login, revoked on logout and on password reset, expired rows pruned at startup.
+- **Throttling:** database-backed, 5 failures per account / 20 per address in 15 minutes, then a temporary 429; no permanent lockout. Registration limited to 5 per hour per address.
+- **Registration:** `REGISTRATION_MODE=invite` (default), `open` or `closed`. Single-use, 7-day invite codes stored as fingerprints. Unknown request fields rejected.
+- **Cross-site protection:** Origin / Sec-Fetch-Site check on all state-changing API calls (works on localhost, through the Vite proxy, the Cloudflare tunnel and behind Caddy). `Cache-Control: no-store` on API responses. Passwords, cookies, tokens and invite codes added to log redaction.
+- **Migration 0008** (adds only): user email/password columns, `auth_sessions`, `invites`, `login_attempts`. The SQLite database is backed up to `backend/data/backups/` before any migration. The app no longer creates a default user.
+- **Admin commands:** `scripts.create_user` (with `--claim-existing` to keep pre-login data), `scripts.invite`, `scripts.reset_password`. Hidden password typing; no default credentials anywhere.
+- **Frontend:** `AuthProvider` + `RequireAuth` (loading screen until the sign-in is known, redirect to `/login?next=…` with a same-site-only check), Sign in page (show/hide password, Remember me, validation, loading state), Create account page (password hints, confirm, invite code), name/email and Log out at the bottom of the menu, automatic sign-out on any 401 with a "session ended" note, cache cleared on logout, Back after logout re-checks. The motivational design comes in Phase 3.
+- **Docs:** `AUTHENTICATION_ARCHITECTURE.md`, `LOCAL_SETUP.md`; README, setup guide, API and database docs, How to Use (new "Your account and signing in" section), `.env.example`.
+
+### Tests
+- Backend: **253 passing** (217 existing, all still passing, + 36 new). New: every protected route returns 401 without a sign-in (walks the whole API, so new routes can't be missed); cookie flags in dev, through HTTPS and in production; wrong password vs unknown email identical; throttling and its expiry; logout and cookie replay; new token per login; expired, idle and deactivated sessions; invite single use, expiry, not used up by a failed attempt; validation and duplicate email; closed/open modes; registration rate limit; cross-site writes blocked; no-store; claiming pre-login data (saved API key still decrypts); admin commands; migration 0008 up/down with backup; log redaction; Argon2id unit tests; **user isolation**: user B gets 404 or no effect on every one of user A's sessions, reports, messages, corrections, vocabulary, writing, presentation sessions, keys and settings.
+- Frontend: **170 passing** (+14): redirect and return to the wanted page, no flash before the sign-in check, field validation, generic error, show/hide password, setup notice, logout, 401 during use, register flow and errors, closed mode, `next` safety. Typecheck, lint and production build pass.
+- **Browser run** (Chrome, real backend and Vite): protected URL redirects to sign in; wrong password message; sign in returns to the page; pre-login practice session visible after claiming; cookie is HttpOnly/Lax and `document.cookie` is empty; nothing in local/session storage; Voice Practice, Presentation Coach and Settings load; logout then Back shows the sign-in page; a new invited user sees none of the first user's data and gets 404 for its session. Through the Vite proxy with tunnel-style headers the cookie is `Secure`; a cross-site POST is blocked.
+
+### Not yet verified
+- A real voice session (OpenAI/Gemini) and the real webcam after this change. Voice and camera code was not changed; the tab-close save carries the cookie (same-origin `fetch` keepalive / `sendBeacon`), covered by tests.
+- Phone use through your Cloudflare tunnel (simulated with the same headers).
+
 ## AI Presentation Coach, Phase 3: theme, illustrations, guidance, progress and scenarios — implemented (2026-12-10)
 
 ### Implemented

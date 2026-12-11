@@ -1,4 +1,5 @@
 import indexHtml from "../../index.html?raw";
+import themeInit from "../../public/theme-init.js?raw";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +82,10 @@ describe("theme", () => {
   });
 
   it("index.html applies the saved theme before the app loads (no flash)", () => {
-    const script = indexHtml.match(/<script>([\s\S]*?)<\/script>/)![1];
+    // A classic (blocking) script in <head>, loaded from a file so the page policy needs no inline scripts.
+    expect(indexHtml).toMatch(/<head>[\s\S]*<script src="\/theme-init.js"><\/script>[\s\S]*<\/head>/);
+    expect(indexHtml).not.toMatch(/<script>/);
+    const script = themeInit;
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
     new Function(script)();
     expect(document.documentElement.classList.contains("dark")).toBe(true);

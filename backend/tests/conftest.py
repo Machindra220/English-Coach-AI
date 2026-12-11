@@ -1,6 +1,7 @@
 import base64
 import os
 import time
+from contextlib import contextmanager
 
 import pytest
 import respx
@@ -12,6 +13,8 @@ from app.main import create_app
 
 OPENAI = "https://api.openai.com/v1"
 TEST_KEY = "sk-test-" + "a" * 40
+TEST_EMAIL = "learner@example.com"
+TEST_PASSWORD = "correct horse battery staple"
 
 
 def make_settings(tmp_path, **overrides) -> Settings:
@@ -31,9 +34,50 @@ def settings(tmp_path):
     return make_settings(tmp_path)
 
 
+def create_account(client: TestClient, email: str = TEST_EMAIL, password: str = TEST_PASSWORD, name: str = "Learner") -> int:
+    """Create an account directly (like the admin command does). Returns the user id; reuses an existing one."""
+    from app.services.auth_service import AuthService
+
+    async def make() -> int:
+        async with client.app.state.db.sessionmaker() as db:
+            svc = AuthService(db, client.app.state.settings, client.app.state.registry)
+            existing = await svc.get_user_by_email(email)
+            if existing:
+                return existing.id
+            user = await svc.create_user(name=name, email=email, password=password)
+            await db.commit()
+            return user.id
+
+    return client.portal.call(make)
+
+
+def login(client: TestClient, email: str = TEST_EMAIL, password: str = TEST_PASSWORD, remember: bool = False):
+    r = client.post("/api/auth/login", json={"email": email, "password": password, "remember": remember})
+    assert r.status_code == 200, r.text
+    # Like the frontend: send the session's CSRF token with every change.
+    client.headers["X-CSRF-Token"] = r.json()["csrf_token"]
+    return r
+
+
+@contextmanager
+def signed_in(app, email: str = TEST_EMAIL, password: str = TEST_PASSWORD):
+    """A TestClient for `app` with an account created (if needed) and signed in."""
+    with TestClient(app) as c:
+        create_account(c, email, password)
+        login(c, email, password)
+        yield c
+
+
+@pytest.fixture
+def anon_client(settings):
+    """A client that is not signed in."""
+    with TestClient(create_app(settings)) as c:
+        yield c
+
+
 @pytest.fixture
 def client(settings):
-    with TestClient(create_app(settings)) as c:
+    with signed_in(create_app(settings)) as c:
         yield c
 
 
