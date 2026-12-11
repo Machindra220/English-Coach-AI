@@ -1,0 +1,17 @@
+# Weekly checks for security fixes and updates to the app's dependencies.
+# GitHub opens a pull request for each; review and test before merging.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development

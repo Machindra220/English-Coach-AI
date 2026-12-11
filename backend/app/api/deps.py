@@ -7,6 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai_providers.registry import ProviderRegistry
 from app.core.config import Settings
 from app.core.crypto import SecretBox
+from app.core.errors import AuthenticationError
+from app.core.security import read_session_token
+from app.models import User
+from app.services.auth_service import AuthService
 from app.services.analysis_service import AnalysisService
 from app.services.practice_service import PracticeService
 from app.services.presentation_plan_service import PresentationPlanService
@@ -35,10 +39,32 @@ def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def current_user_id(request: Request) -> int:
-    """Phase 1: a single local user (created at startup). Replace with real
-    authentication before exposing the app beyond localhost."""
-    return request.app.state.default_user_id
+async def current_user(request: Request, db: AsyncSession = Depends(get_db)) -> User:
+    """The logged-in user, from the session cookie. Raises 401 if there is no valid login.
+
+    Every protected route depends on this (directly or through current_user_id), so the backend
+    checks the login on every request, independent of what the frontend shows.
+    """
+    settings: Settings = request.app.state.settings
+    resolved = await AuthService(db, settings).resolve(read_session_token(request, settings))
+    if resolved is None:
+        raise AuthenticationError("Please sign in to continue.", code="not_authenticated")
+    user, session = resolved
+    request.state.user_id = user.id
+    request.state.auth_session_id = session.id
+    return user
+
+
+async def current_user_id(user: User = Depends(current_user)) -> int:
+    """The id used to scope every query to the logged-in user's own records.
+
+    It comes only from the server-side session, never from the request body or URL.
+    """
+    return user.id
+
+
+def auth_service(request: Request, db: AsyncSession = Depends(get_db)) -> AuthService:
+    return AuthService(db, request.app.state.settings, request.app.state.registry)
 
 
 def settings_service(db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry)) -> SettingsService:

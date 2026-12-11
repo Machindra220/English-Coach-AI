@@ -1,4 +1,10 @@
 import type {
+  PasswordChangeIn,
+  ProfileIn,
+  AuthConfig,
+  AuthUser,
+  LoginIn,
+  RegisterIn,
   Analytics,
   Catalog,
   Comparison,
@@ -37,6 +43,14 @@ import { beacon, request, upload } from "./client";
 const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
+  authConfig: () => request<AuthConfig>("/auth/config"),
+  me: () => request<AuthUser>("/auth/me"),
+  login: (data: LoginIn) => request<AuthUser>("/auth/login", { method: "POST", body: json(data) }),
+  register: (data: RegisterIn) => request<AuthUser>("/auth/register", { method: "POST", body: json(data) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  updateMe: (data: ProfileIn) => request<AuthUser>("/auth/me", { method: "PATCH", body: json(data) }),
+  changePassword: (data: PasswordChangeIn) => request<AuthUser>("/auth/password", { method: "POST", body: json(data) }),
+
   catalog: () => request<Catalog>("/catalog"),
 
   getSettings: () => request<UserSettings>("/settings"),

@@ -3,7 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from typing import Literal
+
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -34,10 +36,48 @@ class Settings(BaseSettings):
     analysis_timeout_seconds: float = 120.0
     # Practice recordings: max upload size.
     max_practice_audio_bytes: int = 5_000_000
+    # Any other request body (JSON) larger than this is rejected with 413.
+    max_request_bytes: int = 1_000_000
+    # Changes (POST/PUT/DELETE) allowed per minute from one network address, across the whole API.
+    write_limit_per_minute: int = 120
 
     realtime_client_secret_ttl_seconds: int = 600
     session_create_limit_per_minute: int = 6
     stale_session_minutes: int = 5
+
+    # --- Authentication ---------------------------------------------------
+    # invite: a valid invite code is needed to register (create codes with `python -m scripts.invite`)
+    # open: anyone who can reach the app can register; closed: accounts only via `python -m scripts.create_user`
+    registration_mode: Literal["invite", "open", "closed"] = "invite"
+    # A login without "Remember me" lasts this many hours (and ends when the browser closes).
+    session_hours: int = Field(default=12, ge=1, le=24 * 7)
+    # A login with "Remember me" lasts this many days.
+    remember_me_days: int = Field(default=30, ge=1, le=90)
+    # Any login ends after this many days without using the app.
+    session_idle_days: int = Field(default=7, ge=1, le=90)
+    # auto: Secure cookie when the browser uses HTTPS (tunnel, production), plain cookie on http://localhost.
+    cookie_secure: Literal["auto", "true", "false"] = "auto"
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Temporary sign-in throttling (never a permanent lock).
+    login_max_failures_per_account: int = 5
+    login_max_failures_per_ip: int = 20
+    login_failure_window_minutes: int = 15
+    register_limit_per_hour: int = 5
+
+    @model_validator(mode="after")
+    def _production_safety(self) -> "Settings":
+        if "*" in self.cors_origin_list:
+            raise ValueError("CORS_ORIGINS must list exact addresses; '*' is not allowed.")
+        if self.is_production:
+            if self.cookie_secure == "false":
+                raise ValueError("COOKIE_SECURE=false is not allowed when APP_ENV=production (HTTPS is required).")
+        if self.cookie_samesite == "none" and self.cookie_secure == "false":
+            raise ValueError("COOKIE_SAMESITE=none needs secure cookies (set COOKIE_SECURE=true).")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
 
     @field_validator("realtime_client_secret_ttl_seconds")
     @classmethod

@@ -45,6 +45,20 @@ If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser
 | `LOG_LEVEL` | `INFO` | JSON logs to stdout; keys are redacted |
 | `ANALYSIS_TIMEOUT_SECONDS` | `120` | Timeout for one session analysis call |
 | `MAX_PRACTICE_AUDIO_BYTES` | `5000000` | Largest accepted practice recording |
+| `APP_ENV` | `development` | `production` forces secure `__Host-` cookies |
+| `REGISTRATION_MODE` | `invite` | `invite`, `open` or `closed` (see [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md)) |
+| `SESSION_HOURS` | `12` | Sign-in length without "Remember me" |
+| `REMEMBER_ME_DAYS` | `30` | Sign-in length with "Remember me" |
+| `SESSION_IDLE_DAYS` | `7` | Sign-in ends after this many days unused |
+| `COOKIE_SECURE` | `auto` | `auto` = Secure on HTTPS only; `true` in production |
+| `COOKIE_SAMESITE` | `lax` | Keep `lax` when frontend and backend share one address |
+| `LOGIN_MAX_FAILURES_PER_ACCOUNT` / `_PER_IP` | `5` / `20` | Failed sign-ins allowed in the window before a temporary pause |
+| `LOGIN_FAILURE_WINDOW_MINUTES` | `15` | Throttling window |
+| `REGISTER_LIMIT_PER_HOUR` | `5` | New accounts per hour from one address |
+| `MAX_REQUEST_BYTES` | `1000000` | Largest JSON request body |
+| `WRITE_LIMIT_PER_MINUTE` | `120` | Changes per minute from one address |
+
+Security settings are explained in [SECURITY_CONFIGURATION.md](SECURITY_CONFIGURATION.md).
 
 Manual migrations: `alembic upgrade head` (from `backend/`).
 
@@ -65,7 +79,20 @@ Open **http://localhost:5173**. The dev server proxies `/api` to `http://127.0.0
 
 Use `localhost` (not your LAN IP): browsers only allow microphone and camera access on `localhost` or HTTPS.
 
-## 3. First run
+## 3. Create an account
+
+The app needs a sign-in. In `backend/` (venv active):
+
+```powershell
+python -m scripts.create_user --email you@example.com --name "Your Name"
+# upgrading from a version without sign-in: add --claim-existing to keep your data
+python -m scripts.invite            # invite code for someone else
+python -m scripts.reset_password --email you@example.com
+```
+
+Details: [LOCAL_SETUP.md](LOCAL_SETUP.md).
+
+## 3b. First run
 
 1. **Settings** → paste your OpenAI API key → **Verify & save**. The key is checked with OpenAI (including Realtime access) before it is stored.
 2. Optionally choose the conversation model and voice. `GPT Realtime 2.1 mini` is the economical default; `GPT Realtime 2.1` sounds most natural but costs about 3x more.

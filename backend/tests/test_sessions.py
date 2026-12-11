@@ -67,10 +67,10 @@ def test_session_rate_limit(tmp_path, openai_mock):
     from fastapi.testclient import TestClient
 
     from app.main import create_app
-    from tests.conftest import TEST_KEY, make_settings, mock_valid_key
+    from tests.conftest import signed_in, TEST_KEY, make_settings, mock_valid_key
 
     mock_valid_key(openai_mock)
-    with TestClient(create_app(make_settings(tmp_path, session_create_limit_per_minute=2))) as c:
+    with signed_in(create_app(make_settings(tmp_path, session_create_limit_per_minute=2))) as c:
         c.put("/api/providers/openai/key", json={"api_key": TEST_KEY})
         assert start(c).status_code == 201
         assert start(c).status_code == 201

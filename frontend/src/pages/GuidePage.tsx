@@ -378,6 +378,39 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "account",
+    title: "14. Your account and signing in",
+    icon: KeyRound,
+    body: (
+      <Tips>
+        <li>
+          Everyone signs in with their own email and password. Your practice history, reports, notebooks, settings and API keys are
+          private to your account.
+        </li>
+        <li>
+          Tick <b>Remember me</b> on your own device to stay signed in for 30 days. Without it you are signed out after 12 hours or when
+          you close the browser.
+        </li>
+        <li>
+          Click your name at the bottom of the menu to open <b>Account settings</b> or <b>Log out</b>. Always log out on a shared
+          computer.
+        </li>
+        <li>
+          On the <b>Account</b> page you can change your name and your password. Changing your password signs you out on every other
+          device, which is also the quick fix if you think someone else knows it.
+        </li>
+        <li>
+          To invite someone, the person running the app types <code>python -m scripts.invite</code> in the <code>backend</code> folder
+          and sends them the code. They enter it on the <b>Create account</b> page.
+        </li>
+        <li>
+          Forgot your password? The person running the app can set a new one with <code>python -m scripts.reset_password --email
+          you@example.com</code>.
+        </li>
+      </Tips>
+    ),
+  },
+  {
     id: "routine",
     title: "A simple daily routine (20 minutes)",
     icon: CalendarCheck,
@@ -397,7 +430,7 @@ const SECTIONS: Section[] = [
     icon: ShieldCheck,
     body: (
       <Tips>
-        <li>Your API keys are encrypted on this computer's backend and are never sent to the browser.</li>
+        <li>Your API keys are encrypted on this computer's backend, belong to your account only, and are never sent to the browser.</li>
         <li>Audio is not recorded or stored. Only the text transcript of each session is saved, on this computer.</li>
         <li>Your speech and text are sent to the provider you chose, to run the conversation and write feedback.</li>
         <li>

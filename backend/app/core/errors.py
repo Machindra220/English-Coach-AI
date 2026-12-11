@@ -32,6 +32,16 @@ class ConfigurationError(AppError):
     code = "not_configured"
 
 
+class AuthenticationError(AppError):
+    status_code = 401
+    code = "not_authenticated"
+
+
+class ForbiddenError(AppError):
+    status_code = 403
+    code = "forbidden"
+
+
 class RateLimitExceeded(AppError):
     status_code = 429
     code = "rate_limited"
@@ -39,6 +49,9 @@ class RateLimitExceeded(AppError):
 
 def register_error_handlers(app: FastAPI) -> None:
     import logging
+
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as StarletteHTTPException
 
     from app.ai_providers.base import ProviderError
 
@@ -57,6 +70,32 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.http_status,
             content={"error": {"code": exc.code, "message": exc.message, "provider": exc.provider}},
+        )
+
+    @app.exception_handler(RateLimitExceeded)
+    async def _rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        log.warning("rate limit hit", extra={"path": request.url.path, "code": exc.code})
+        return JSONResponse(status_code=429, content={"error": {"code": exc.code, "message": exc.message}})
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Never echo the submitted values back (they may contain a password or an API key).
+        fields = [
+            {"field": ".".join(str(p) for p in e.get("loc", ()) if p not in ("body", "query", "path")), "message": e.get("msg", "Invalid value")}
+            for e in exc.errors()
+        ]
+        first = fields[0] if fields else {"field": "", "message": "Invalid request."}
+        message = first["message"].removeprefix("Value error, ")
+        return JSONResponse(status_code=422, content={"error": {"code": "validation_error", "message": message, "fields": fields}})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        codes = {404: "not_found", 405: "method_not_allowed"}
+        message = {404: "Not found.", 405: "Method not allowed."}.get(exc.status_code, "Request failed.")
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": codes.get(exc.status_code, "http_error"), "message": message}},
+            headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(Exception)

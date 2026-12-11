@@ -6,7 +6,7 @@ import pytest
 import respx
 from httpx import Response
 
-from tests.conftest import OPENAI
+from tests.conftest import signed_in, OPENAI
 from tests.test_analysis import analysis_payload, responses_body, run_session, wait_report
 from tests.test_gemini import GEMINI, GKEY, gen_response, token_response
 
@@ -142,7 +142,7 @@ def test_writing_uses_the_preferred_provider(tmp_path):
     from app.main import create_app
     from tests.conftest import make_settings
 
-    with respx.mock(assert_all_called=False) as mock, TestClient(create_app(make_settings(tmp_path))) as client:
+    with respx.mock(assert_all_called=False) as mock, signed_in(create_app(make_settings(tmp_path))) as client:
         mock.get(f"{GEMINI}/models").mock(return_value=Response(200, json={"models": []}))
         mock.post(f"{GEMINI}/auth_tokens").mock(side_effect=token_response)
         client.put("/api/providers/gemini/key", json={"api_key": GKEY})
@@ -161,7 +161,7 @@ def test_provider_comparison_shows_real_usage(tmp_path):
     from app.main import create_app
     from tests.conftest import TEST_KEY, client_secret_response, make_settings
 
-    with respx.mock(assert_all_called=False) as mock, TestClient(create_app(make_settings(tmp_path))) as client:
+    with respx.mock(assert_all_called=False) as mock, signed_in(create_app(make_settings(tmp_path))) as client:
         mock.get(f"{OPENAI}/models").mock(return_value=Response(200, json={"data": []}))
         mock.post(f"{OPENAI}/realtime/client_secrets").mock(side_effect=client_secret_response)
         mock.post(f"{OPENAI}/responses").mock(return_value=Response(200, json=responses_body(analysis_payload())))

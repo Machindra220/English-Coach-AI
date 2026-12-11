@@ -308,11 +308,11 @@ def test_pending_reports_resume_after_restart(tmp_path, openai_mock):
     from fastapi.testclient import TestClient
 
     from app.main import create_app
-    from tests.conftest import TEST_KEY, make_settings, mock_valid_key
+    from tests.conftest import signed_in, TEST_KEY, make_settings, mock_valid_key
 
     mock_valid_key(openai_mock)
     settings = make_settings(tmp_path)
-    with TestClient(create_app(settings)) as c:
+    with signed_in(create_app(settings)) as c:
         c.put("/api/providers/openai/key", json={"api_key": TEST_KEY})
         c.put("/api/settings", json={"auto_analyze": False})
         sid = run_session(c)
@@ -326,7 +326,7 @@ def test_pending_reports_resume_after_restart(tmp_path, openai_mock):
 
         c.portal.call(make_pending)
     openai_mock.post("/responses").mock(return_value=Response(200, json=responses_body(analysis_payload())))
-    with TestClient(create_app(settings)) as c:
+    with signed_in(create_app(settings)) as c:
         assert wait_report(c, sid)["status"] == "completed"
 
 

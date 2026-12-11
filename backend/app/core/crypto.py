@@ -10,7 +10,9 @@ import binascii
 import os
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 _VERSION = "v1"
 
@@ -57,3 +59,11 @@ class SecretBox:
 
 def key_hint(api_key: str) -> str:
     return f"…{api_key[-4:]}" if len(api_key) >= 8 else "…"
+
+
+def derive_key(master_key: str, purpose: str) -> bytes:
+    """A separate 32-byte key for another purpose (e.g. CSRF tokens), derived from MASTER_KEY
+    with HKDF, so one secret in .env serves several uses without reusing the same key."""
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=f"english-coach:{purpose}".encode()).derive(
+        _load_key(master_key)
+    )

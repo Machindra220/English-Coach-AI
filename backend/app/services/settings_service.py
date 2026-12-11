@@ -2,39 +2,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_providers.registry import ProviderRegistry
 from app.core.errors import AppError, NotFoundError
-from app.models import User, UserSettings
+from app.models import UserSettings
 from app.repositories.users import UserRepository
 from app.schemas.settings import SettingsUpdate
 
-DEFAULT_USER_NAME = "Learner"
 
-
-async def ensure_default_user(db: AsyncSession, registry: ProviderRegistry) -> User:
-    """Phase 1 runs as a single local user. The schema already supports many users."""
-    repo = UserRepository(db)
-    user = await repo.first()
-    if user is None:
-        user = await repo.add(User(display_name=DEFAULT_USER_NAME, english_level="intermediate"))
-    if await repo.get_settings(user.id) is None:
-        info = registry.get("openai").info
-        await repo.add_settings(
-            UserSettings(
-                user_id=user.id,
-                preferred_provider=info.id,
-                realtime_model=info.default_realtime_model,
-                transcription_model=info.default_transcription_model,
-                voice=info.default_voice,
-                default_level="intermediate",
-                default_duration_min=10,
-                mic_type="laptop",
-                analysis_model=info.default_analysis_model,
-                auto_analyze=True,
-                store_audio=False,
-                presentation_coach="female",
-            )
+async def create_default_settings(db: AsyncSession, registry: ProviderRegistry, user_id: int) -> UserSettings:
+    """Default preferences for a new account (OpenAI defaults). Caller commits."""
+    info = registry.get("openai").info
+    return await UserRepository(db).add_settings(
+        UserSettings(
+            user_id=user_id,
+            preferred_provider=info.id,
+            realtime_model=info.default_realtime_model,
+            transcription_model=info.default_transcription_model,
+            voice=info.default_voice,
+            default_level="intermediate",
+            default_duration_min=10,
+            mic_type="laptop",
+            analysis_model=info.default_analysis_model,
+            auto_analyze=True,
+            store_audio=False,
+            presentation_coach="female",
         )
-    await db.commit()
-    return user
+    )
 
 
 class SettingsService:
