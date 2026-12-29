@@ -8,10 +8,22 @@ from app.ai_providers.registry import ProviderRegistry
 from app.core.config import Settings
 from app.core.crypto import SecretBox
 from app.core.errors import AuthenticationError
+from app.core.local_time import time_offset
 from app.core.security import read_session_token
 from app.models import User
 from app.services.auth_service import AuthService
 from app.services.analysis_service import AnalysisService
+from app.services.learning_ai import LearningAI
+from app.services.learning_analytics import LearningAnalytics
+from app.services.learning_course import LearningCourse
+from app.services.learning_goals import LearningGoals
+from app.services.learning_journal import LearningJournal, Milestones
+from app.services.learning_lessons import LearningLessons
+from app.services.learning_practice import LearningPractice
+from app.services.learning_service import LearningService
+from app.services.learning_tutor import LearningTutor
+from app.services.learning_voice import LearningVoice
+from app.services.learning_workbench import LearningWorkbench
 from app.services.practice_service import PracticeService
 from app.services.presentation_plan_service import PresentationPlanService
 from app.services.presentation_service import PresentationService
@@ -93,6 +105,7 @@ def session_service(
         request.app.state.session_limiter,
         client_secret_ttl=s.realtime_client_secret_ttl_seconds,
         stale_after=timedelta(minutes=s.stale_session_minutes),
+        context_tokens=s.realtime_context_tokens,
     )
 
 
@@ -138,6 +151,75 @@ def presentation_plan_service(
     box: SecretBox = Depends(get_box),
 ) -> PresentationPlanService:
     return PresentationPlanService(db, registry, box)
+
+
+def learning_service(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    registry: ProviderRegistry = Depends(get_registry),
+) -> LearningService:
+    state = request.app.state
+    return LearningService(db, registry, state.settings, state.github, state.learning_runner)
+
+
+def learning_tutor(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    registry: ProviderRegistry = Depends(get_registry),
+    box: SecretBox = Depends(get_box),
+) -> LearningTutor:
+    state = request.app.state
+    return LearningTutor(db, registry, box, state.settings, state.learning_runner)
+
+
+def _milestones(request: Request, db: AsyncSession) -> Milestones:
+    return Milestones(db, request.app.state.settings, time_offset(request))
+
+
+def learning_journal(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningJournal:
+    return LearningJournal(db, request.app.state.settings, LearningAI(db, registry, box), time_offset(request))
+
+
+def learning_analytics(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningAnalytics:
+    return LearningAnalytics(db, LearningAI(db, registry, box), time_offset(request))
+
+
+def learning_goals(request: Request, db: AsyncSession = Depends(get_db)) -> LearningGoals:
+    return LearningGoals(db, time_offset(request))
+
+
+def learning_course(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningCourse:
+    return LearningCourse(db, request.app.state.settings, LearningAI(db, registry, box), _milestones(request, db))
+
+
+def learning_lessons(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningLessons:
+    return LearningLessons(db, request.app.state.settings, LearningAI(db, registry, box), getattr(request.app.state, "link_transport", None))
+
+
+def learning_practice(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningPractice:
+    return LearningPractice(db, request.app.state.settings, LearningAI(db, registry, box), _milestones(request, db), time_offset(request))
+
+
+def learning_voice(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningVoice:
+    return LearningVoice(db, request.app.state.settings, LearningAI(db, registry, box), _milestones(request, db))
+
+
+def learning_workbench(
+    request: Request, db: AsyncSession = Depends(get_db), registry: ProviderRegistry = Depends(get_registry), box: SecretBox = Depends(get_box)
+) -> LearningWorkbench:
+    return LearningWorkbench(db, request.app.state.settings, LearningAI(db, registry, box), _milestones(request, db))
 
 
 def get_runner(request: Request):

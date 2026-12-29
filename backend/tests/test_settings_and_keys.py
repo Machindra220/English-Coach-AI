@@ -22,7 +22,7 @@ def test_default_settings_created(client):
     assert s["preferred_provider"] == "openai"
     assert s["realtime_model"] == "gpt-realtime-2.1-mini"
     assert s["store_audio"] is False
-    assert s["transcription_model"] == "gpt-transcribe" and s["mic_type"] == "laptop"
+    assert s["transcription_model"] == "gpt-transcribe" and s["mic_type"] == "auto"
 
 
 def test_update_settings_validates_choices(client):
@@ -143,4 +143,4 @@ def test_migration_moves_users_off_retiring_transcription_model(tmp_path):
     db.commit()
     command.upgrade(cfg, "head")
     row = db.execute("select transcription_model, mic_type from user_settings").fetchone()
-    assert row == ("gpt-transcribe", "laptop")
+    assert row == ("gpt-transcribe", "auto")

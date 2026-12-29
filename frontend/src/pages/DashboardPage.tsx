@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, BookA, CalendarCheck, Flame, GraduationCap, Mic, NotebookPen, SpellCheck, Timer, Waves } from "lucide-react";
-import { ScoreTrendChart } from "@/components/charts/ScoreTrendChart";
-import { WeeklyPracticeChart } from "@/components/charts/WeeklyPracticeChart";
+import { ScoreTrendChart, WeeklyPracticeChart } from "@/components/charts/LazyCharts";
 import { MistakeList } from "@/components/progress/MistakeList";
 import { Recommendations } from "@/components/progress/Recommendations";
 import { ReportBadge } from "@/components/coaching/ReportBadge";
@@ -83,7 +82,7 @@ export function DashboardPage() {
               <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card>
                   <CardHeader className="flex-row items-center justify-between">
-                    <CardTitle>Weekly practice (minutes)</CardTitle>
+                    <CardTitle as="h2">Weekly practice (minutes)</CardTitle>
                     <Link to="/analytics" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
                       Analytics <ArrowRight className="size-3.5" />
                     </Link>
@@ -94,7 +93,7 @@ export function DashboardPage() {
                 </Card>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Score trend</CardTitle>
+                    <CardTitle as="h2">Score trend</CardTitle>
                   </CardHeader>
                   <CardContent>
                     {a.score_history.length < 2 ? (
@@ -109,7 +108,7 @@ export function DashboardPage() {
                 <Recommendations items={a.recommendations} limit={3} />
                 <Card>
                   <CardHeader className="flex-row items-center justify-between">
-                    <CardTitle>Most frequent mistakes</CardTitle>
+                    <CardTitle as="h2">Most frequent mistakes</CardTitle>
                     {stats.data!.sentences_to_practice > 0 && (
                       <Link to="/mistakes" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
                         {stats.data!.sentences_to_practice} to practise <ArrowRight className="size-3.5" />
@@ -130,7 +129,7 @@ export function DashboardPage() {
 
           <Card className="mt-6">
             <CardHeader className="flex-row items-center justify-between">
-              <CardTitle>Recent sessions</CardTitle>
+              <CardTitle as="h2">Recent sessions</CardTitle>
               {stats.data!.recent_sessions.length > 0 && (
                 <Link to="/history" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
                   View all <ArrowRight className="size-3.5" />

@@ -5,7 +5,7 @@ transcript and the communication report. Every point must cite its evidence;
 points whose evidence can't be checked are dropped before saving.
 """
 
-PLAN_PROMPT_VERSION = "pplan-v1"
+PLAN_PROMPT_VERSION = "pplan-v2"
 
 SYSTEM_PROMPT = """\
 You are an experienced presentation and English communication trainer writing a short, practical improvement plan
@@ -77,20 +77,29 @@ def plan_schema() -> dict:
     }
 
 
+TRANSCRIPT_CHARS = 9000
+TRANSCRIPT_CHARS_WITH_REPORT = 5000
+
 MODE_LABEL = {"interview": "Interview practice", "presentation": "Presentation practice", "meeting": "Business meeting practice", "camera_only": "Camera practice"}
 
 
 def build_user_prompt(*, mode: str, scenario: str, topic: str | None, level: str, camera: dict[str, float | int | str | None],
                       report: dict[str, float | int | str | None] | None, corrections: list[tuple[str, str]], learner_turns: list[str]) -> str:
-    cam_lines = [f"- {k}: {'not measured' if v is None else v}" for k, v in camera.items()]
+    cam_lines = [f"- {k}: {v}" for k, v in camera.items() if v is not None]
+    missing = [k for k, v in camera.items() if v is None]
+    if missing:
+        cam_lines.append(f"- not measured: {', '.join(missing)}")
     if report:
         rep_lines = [f"- {k}: {'not assessed' if v is None else v}" for k, v in report.items()]
         rep_lines += [f'- correction: "{o}" -> "{c}"' for o, c in corrections[:8]]
     else:
         rep_lines = ["- (no communication report available)"]
     transcript = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(learner_turns)) or "(no speech recorded)"
-    if len(transcript) > 9000:
-        transcript = transcript[:9000] + "\n[...]"
+    # The report already covers the language of the whole talk; then the opening and the ending are enough here.
+    limit = TRANSCRIPT_CHARS_WITH_REPORT if report else TRANSCRIPT_CHARS
+    if len(transcript) > limit:
+        ending = limit // 3
+        transcript = transcript[: limit - ending] + "\n[...]\n" + transcript[-ending:]
     return (
         f"Practice: {MODE_LABEL.get(mode, mode)}. Scenario: {scenario}. Learner's topic/details: {topic or '-'}. Level: {level}.\n\n"
         "CAMERA MEASUREMENTS (percent of measured time unless stated):\n" + "\n".join(cam_lines) + "\n\n"

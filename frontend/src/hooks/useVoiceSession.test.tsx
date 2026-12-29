@@ -111,15 +111,6 @@ describe("useVoiceSession", () => {
     expect(media.track.stop).toHaveBeenCalled();
   });
 
-  it("ends as connection_lost when the network drops", async () => {
-    const { api, transport, hook } = setup();
-    await act(() => hook.result.current.start(params));
-    await act(async () => transport.emit({ type: "disconnected", reason: "failed" }));
-    await waitFor(() => expect(hook.result.current.state.status).toBe("ended"));
-    expect(api.endSession).toHaveBeenCalledWith(7, "connection_lost", expect.any(String));
-    expect(hook.result.current.state.error?.code).toBe("connection_lost");
-  });
-
   it("fatal provider errors end the session; minor ones show a notice", async () => {
     const { api, transport, hook } = setup();
     await act(() => hook.result.current.start(params));
@@ -244,18 +235,94 @@ describe("micErrorFromException", () => {
   });
 });
 
-describe("microphone constraints", () => {
-  it("leaves noise suppression to OpenAI by default, and never sends the flag to the backend", async () => {
-    const { api, getUserMedia, hook } = setup();
-    await act(() => hook.result.current.start({ ...params, browserNoiseSuppression: false }));
-    const constraints = (getUserMedia.mock.calls[0] as unknown as [MediaStreamConstraints])[0];
-    expect(constraints.audio).toMatchObject({ echoCancellation: true, noiseSuppression: false, autoGainControl: true });
-    expect(api.startSession).toHaveBeenCalledWith(params);
+describe("automatic noise reduction", () => {
+  const audio = (fn: ReturnType<typeof vi.fn>) => (fn.mock.calls[0] as unknown as [MediaStreamConstraints])[0].audio;
+
+  it("leaves it to OpenAI and says which microphone is connected", async () => {
+    const { api, getUserMedia, media, hook } = setup();
+    media.track.label = "Headset (WH-1000XM4 Hands-Free)";
+    await act(() => hook.result.current.start({ ...params, noise: { setting: "auto", provider: "openai" } }));
+    expect(audio(getUserMedia)).toMatchObject({ echoCancellation: true, noiseSuppression: false, autoGainControl: true });
+    expect(api.startSession).toHaveBeenCalledWith({ ...params, microphone: "headset" });
   });
 
-  it("uses browser noise suppression when OpenAI's is off", async () => {
+  it.each([
+    ["auto", "gemini", true],
+    ["headset", "gemini", false],
+    ["off", "openai", true],
+    ["laptop", "openai", false],
+  ] as const)("%s with %s: browser stage %s", async (setting, provider, expected) => {
     const { getUserMedia, hook } = setup();
-    await act(() => hook.result.current.start({ ...params, browserNoiseSuppression: true }));
-    expect(((getUserMedia.mock.calls[0] as unknown as [MediaStreamConstraints])[0]).audio).toMatchObject({ noiseSuppression: true });
+    await act(() => hook.result.current.start({ ...params, noise: { setting, provider } }));
+    expect(audio(getUserMedia)).toMatchObject({ noiseSuppression: expected });
+  });
+});
+
+describe("a lost voice connection", () => {
+  const drop = (t: FakeTransport) => act(async () => t.emit({ type: "disconnected", reason: "failed" }));
+
+  it("is replaced while the microphone, the transcript and the mute button stay as they are", async () => {
+    const { api, transport, media, hook } = setup();
+    await act(() => hook.result.current.start({ ...params, noise: { setting: "auto", provider: "openai" } }));
+    act(() => transport.emit({ type: "transcript_final", itemId: "u1", role: "user", text: "Before the drop.", complete: true }));
+    act(() => hook.result.current.toggleMute());
+    act(() => transport.emit({ type: "error", code: "provider_unavailable", message: "Temporarily unavailable.", fatal: false }));
+    expect(hook.result.current.state.notice).not.toBeNull();
+    await drop(transport);
+    await waitFor(() => expect(transport.connect).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(hook.result.current.state.reconnecting).toBe(false));
+    expect(hook.result.current.state).toMatchObject({ status: "live", unstable: false, muted: true, notice: null });
+    expect(hook.result.current.state.entries).toHaveLength(1);
+    expect(transport.disconnect).toHaveBeenCalledWith({ keepMic: true });
+    expect(transport.connect.mock.calls[1][0].resumed).toBe(1);
+    expect(transport.setMicEnabled).toHaveBeenLastCalledWith(false);
+    expect(media.track.stop).not.toHaveBeenCalled();
+    expect(api.reconnectSession).toHaveBeenCalledWith(7, {});
+    expect(api.endSession).not.toHaveBeenCalled();
+  });
+
+  it("is tried several times before the session is saved and ended", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, transport, hook } = setup();
+      await act(() => hook.result.current.start(params));
+      api.reconnectSession.mockRejectedValue(new ApiError(0, "network_error", "offline"));
+      await drop(transport);
+      expect(hook.result.current.state).toMatchObject({ status: "live", reconnecting: true });
+      const before = hook.result.current.state.elapsedSeconds;
+      await act(async () => vi.advanceTimersByTimeAsync(8_000));
+      expect(api.reconnectSession).toHaveBeenCalledTimes(3);
+      expect(hook.result.current.state.elapsedSeconds).toBe(before); // waiting doesn't use up practice time
+      await act(async () => vi.advanceTimersByTimeAsync(31_000));
+      expect(api.reconnectSession).toHaveBeenCalledTimes(5);
+      expect(api.endSession).toHaveBeenCalledWith(7, "connection_lost", expect.any(String));
+      expect(hook.result.current.state).toMatchObject({ status: "ended", error: { code: "connection_lost" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not tried again when the backend refuses, or after the learner ended the session", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, transport, hook } = setup();
+      await act(() => hook.result.current.start(params));
+      api.reconnectSession.mockRejectedValue(new ApiError(0, "network_error", "offline"));
+      await drop(transport);
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      await act(() => hook.result.current.stop());
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(api.reconnectSession).toHaveBeenCalledTimes(1);
+
+      const second = setup();
+      await act(() => second.hook.result.current.start(params));
+      second.api.reconnectSession.mockRejectedValue(new ApiError(409, "session_ended", "over"));
+      await drop(second.transport);
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(second.api.reconnectSession).toHaveBeenCalledTimes(1);
+      expect(second.hook.result.current.state.status).toBe("ended");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

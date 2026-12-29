@@ -83,7 +83,7 @@ function WritingForm({ onDone }: { onDone: (w: Writing) => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Check your writing</CardTitle>
+        <CardTitle as="h2">Check your writing</CardTitle>
         <CardDescription>
           Your text is sent to {providerName} for checking and saved on this computer so you can come back to it.
         </CardDescription>
@@ -196,7 +196,7 @@ function SideBySide({ writing }: { writing: Writing }) {
     <Card>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>Original and improved</CardTitle>
+          <CardTitle as="h2">Original and improved</CardTitle>
           <SegmentedTabs label="Improved version" tabs={VERSIONS} value={version} onChange={setVersion} />
         </div>
       </CardHeader>
@@ -227,7 +227,7 @@ function ChangesCard({ writing }: { writing: Writing }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>What changed and why</CardTitle>
+        <CardTitle as="h2">What changed and why</CardTitle>
         <CardDescription>
           {writing.changes.length === 0
             ? "No mistakes found. Nicely written!"
@@ -261,7 +261,7 @@ function VocabularyCard({ writing }: { writing: Writing }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Better word choices</CardTitle>
+        <CardTitle as="h2">Better word choices</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2">
         {writing.vocabulary.map((v, i) => (
@@ -285,7 +285,7 @@ function ExercisesCard({ writing }: { writing: Writing }) {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle>Rewriting exercises</CardTitle>
+          <CardTitle as="h2">Rewriting exercises</CardTitle>
           <span className="text-sm tabular-nums text-muted-foreground">
             {solved} of {writing.exercises.length} done
           </span>
@@ -377,7 +377,7 @@ function WritingSidebar({ selected, onOpen }: { selected: number | null; onOpen:
       {q.data && q.data.repeated_mistakes.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Repeated writing mistakes</CardTitle>
+            <CardTitle as="h2" className="text-base">Repeated writing mistakes</CardTitle>
             <CardDescription>Mistake types that showed up in more than one piece of writing.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -396,7 +396,7 @@ function WritingSidebar({ selected, onOpen }: { selected: number | null; onOpen:
       )}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Recent writing</CardTitle>
+          <CardTitle as="h2" className="text-base">Recent writing</CardTitle>
         </CardHeader>
         <CardContent>
           {q.isLoading ? (

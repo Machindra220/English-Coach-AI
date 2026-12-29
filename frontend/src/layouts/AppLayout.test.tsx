@@ -17,6 +17,7 @@ describe("AppLayout", () => {
     expect(screen.getByRole("link", { name: /Settings/ })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("link", { name: /Writing Practice/ })).toHaveAttribute("href", "/writing");
     expect(screen.getByRole("link", { name: /How to Use/ })).toHaveAttribute("href", "/guide");
+    expect(screen.getByRole("link", { name: /AI Learning Studio/ })).toHaveAttribute("href", "/learning");
     const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(links.indexOf("/guide")).toBe(links.indexOf("/settings") + 1);
     expect(document.querySelector("[aria-disabled]")).toBeNull();

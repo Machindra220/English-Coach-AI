@@ -51,10 +51,10 @@ export const catalogFixture = {
       realtime_voice: true,
       pronunciation_assessment: false,
       realtime_models: [{ id: "gpt-realtime-2.1-mini", label: "GPT Realtime 2.1 mini", description: "Lower cost" }],
-      transcription_models: [{ id: "gpt-4o-mini-transcribe", label: "GPT-4o mini Transcribe", description: "" }],
+      transcription_models: [{ id: "gpt-transcribe", label: "GPT Transcribe", description: "" }],
       voices: [{ id: "marin", label: "Marin", description: "" }],
       default_realtime_model: "gpt-realtime-2.1-mini",
-      default_transcription_model: "gpt-4o-mini-transcribe",
+      default_transcription_model: "gpt-transcribe",
       default_voice: "marin",
       analysis_models: [
         { id: "gpt-6.1-terra", label: "GPT-6.1 Terra", description: "Recommended" },
@@ -88,7 +88,7 @@ export const catalogFixture = {
 export const settingsFixture = {
   preferred_provider: "openai",
   realtime_model: "gpt-realtime-2.1-mini",
-  transcription_model: "gpt-4o-mini-transcribe",
+  transcription_model: "gpt-transcribe",
   voice: "marin",
   default_level: "intermediate",
   default_duration_min: 10,
@@ -97,6 +97,7 @@ export const settingsFixture = {
   auto_analyze: true,
   store_audio: false,
   presentation_coach: "female",
+  auto_journal: true,
 };
 
 export const providerStatus = (status: string, extra: object = {}) => [

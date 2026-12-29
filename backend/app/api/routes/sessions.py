@@ -3,19 +3,22 @@ import json
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import ValidationError
 
-from app.api.deps import analysis_service, current_user_id, get_runner, presentation_plan_service, session_service
+from app.api.deps import analysis_service, current_user_id, get_runner, learning_voice, presentation_plan_service, session_service
 from app.schemas.coaching import ReportOut
 from app.services.analysis_service import AnalysisService
 from app.core.errors import AppError
 from app.schemas.sessions import (
     MessagesBatchIn,
+    RealtimeConnectionOut,
     SessionCreate,
     SessionDetailOut,
     SessionEndIn,
     SessionListOut,
+    SessionReconnect,
     SessionStartOut,
     UsageIn,
 )
+from app.services.learning_voice import LearningVoice
 from app.services.presentation_plan_service import PresentationPlanService
 from app.services.session_service import SessionService
 
@@ -28,10 +31,30 @@ async def start_session(
     response: Response,
     user_id: int = Depends(current_user_id),
     svc: SessionService = Depends(session_service),
+    voice: LearningVoice = Depends(learning_voice),
 ):
     # The response carries a short-lived credential: never cache it.
     response.headers["Cache-Control"] = "no-store"
-    return await svc.start(user_id, data)
+    if data.learning is None:
+        return await svc.start(user_id, data)
+    started = await svc.start(user_id, data, await voice.live_brief(user_id, data.learning.voice_session_id))
+    await voice.link_live(user_id, data.learning.voice_session_id, started.session.id)
+    return started
+
+
+@router.post("/{session_id}/reconnect", response_model=RealtimeConnectionOut)
+async def reconnect_session(
+    session_id: int,
+    data: SessionReconnect,
+    response: Response,
+    user_id: int = Depends(current_user_id),
+    svc: SessionService = Depends(session_service),
+    voice: LearningVoice = Depends(learning_voice),
+):
+    """A new voice connection for a running session, after the old one was lost."""
+    response.headers["Cache-Control"] = "no-store"
+    brief = await voice.live_brief(user_id, data.learning.voice_session_id) if data.learning else None
+    return await svc.reconnect(user_id, session_id, data, brief)
 
 
 @router.get("", response_model=SessionListOut)
@@ -118,11 +141,13 @@ async def get_report(
 @router.post("/{session_id}/report", response_model=ReportOut, status_code=202)
 async def request_report(
     session_id: int,
+    request: Request,
     force: bool = Query(False, description="Re-run analysis even if a report exists"),
     user_id: int = Depends(current_user_id),
     analysis: AnalysisService = Depends(analysis_service),
     runner=Depends(get_runner),
 ):
+    request.app.state.writing_limiter.check(f"report:{user_id}")
     report = await analysis.request(user_id, session_id, force=force)
     if report.status == "pending":
         runner.enqueue(report.id)

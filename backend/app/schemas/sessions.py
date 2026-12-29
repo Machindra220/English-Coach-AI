@@ -16,11 +16,26 @@ class PresentationVoiceIn(ApiModel):
     topic: str | None = Field(default=None, max_length=200)
 
 
+class LearningTalkIn(ApiModel):
+    """A live conversation about a topic of the AI Learning Studio."""
+
+    voice_session_id: int = Field(ge=1)
+
+
 class SessionCreate(ApiModel):
     topic_key: str = Field(min_length=1, max_length=60)
     level: Literal["beginner", "intermediate", "advanced"]
     duration_min: int = Field(ge=1, le=60)
     presentation: PresentationVoiceIn | None = None
+    learning: LearningTalkIn | None = None
+    # The kind of microphone the browser found. Used when the microphone setting is "auto".
+    microphone: Literal["headset", "laptop"] | None = None
+
+
+class SessionReconnect(ApiModel):
+    presentation: PresentationVoiceIn | None = None
+    learning: LearningTalkIn | None = None
+    microphone: Literal["headset", "laptop"] | None = None
 
 
 class RealtimeConnectionOut(ApiModel):

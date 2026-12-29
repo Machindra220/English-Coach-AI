@@ -27,7 +27,7 @@ Phase 1 creates one local user at startup.
 | preferred_provider | varchar(30) | `openai` |
 | realtime_model, transcription_model, voice | varchar | validated against the provider catalog |
 | default_level, default_duration_min | | |
-| mic_type | varchar(20) | headset / laptop / off → OpenAI noise reduction near_field / far_field / none (migration 0002) |
+| mic_type | varchar(20) | auto (default since migration 0012) / headset / laptop / off → OpenAI noise reduction near_field / far_field / none (migration 0002) |
 | store_audio | bool | always false in Phase 1 (no audio is stored) |
 
 ## ai_provider_configs
@@ -127,3 +127,35 @@ New column `presentation_coach` (`female` default): which illustrated coach to s
 | `login_attempts` (`email_hash`, `ip`, `created_at`) | Failed sign-ins for temporary throttling; rows older than the window are deleted |
 
 Before any migration, the SQLite file is backed up to `backend/data/backups/` (newest 5 kept).
+
+## AI Learning Studio (migrations 0009 to 0011)
+
+Only new tables. Every table has `user_id`; deleting a collection removes everything below it, except usage totals.
+
+| Table | Purpose |
+| --- | --- |
+| `learning_collections` | Title, search mode, and the consent (`consent_provider`, `consent_at`) |
+| `learning_sources` | An uploaded file or a repository: status, progress, content hash, stored name; branch, commit and chosen files. `pending_commit_sha` is set while an update runs |
+| `learning_documents` | One file inside a source |
+| `learning_sections` | Outline and text. `key` identifies a section by its heading path, so ids survive reading again |
+| `learning_chunks` | Passages used for search, with pages or lines |
+| `learning_chunks_fts` | FTS5 keyword index of the passages, kept in step by triggers |
+| `learning_embeddings` | Vectors, unique per user, model, size and text hash |
+| `learning_sessions`, `learning_messages` | Conversations, notes about older messages and reading position |
+| `learning_usage` | One row per AI call: task, model, tokens (empty if not reported), estimated cost |
+| `learning_plans` | Level, goal and origin of the plan, one per collection |
+| `learning_topics` | The roadmap and progress: status, part, step, last studied, completed |
+| `learning_topic_sections` | Which sections a topic teaches |
+| `learning_lessons` | Saved lessons and explanations, unique per user, collection, sections, part and kind; with source fingerprint, model and tokens |
+| `learning_resources` | Web pages found for a topic; saved ones stay when the plan changes |
+| `learning_questions`, `learning_attempts` | Saved quiz questions with the source fingerprint; one row per answer, unique per question and round |
+| `learning_flashcards` | Front, back, last rating, stage and due date |
+| `learning_notes` | Notes with kind, topic and "answered" mark; they stay when the topic is removed |
+| `learning_tasks` | Hands-on task, shown hints, handed-in work, last five reviews, solution |
+| `learning_journal_entries`, `learning_activities` | Journal entries; finished steps and study time per day. Migration 0013, see [LEARNING_DATA_MODEL.md](LEARNING_DATA_MODEL.md) |
+| `learning_voice_sessions`, `learning_teachbacks` | Voice Learning: position or transcript; checked explanations. Migration 0014, see [LEARNING_DATA_MODEL.md](LEARNING_DATA_MODEL.md) |
+| `learning_goals`, `learning_mastery_history` | Goals; one row per change of a topic's level. Migration 0015, see [LEARNING_DATA_MODEL.md](LEARNING_DATA_MODEL.md) |
+
+Migration 0010 adds `learning_plans` to `learning_resources` and one nullable column, `learning_usage.web_searches`. Migration 0011 adds the last five tables and nullable columns to `learning_topics`: `scope`, `points_json` and `minutes` for goal roadmaps, and `review_stage`, `review_due_at`, `reviewed_at`, `review_round` and `felt` for revision. Existing rows are not changed.
+
+Uploaded files are in `backend/data/learning/<user id>/`. The automatic backup before a migration covers the database only.

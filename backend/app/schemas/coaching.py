@@ -78,6 +78,8 @@ class ReportOut(ApiModel):
 
 
 class PracticeItemOut(CorrectionOut):
+    # Decides which audio formats a recording may have (Gemini can't read webm).
+    provider: str
     session_topic: str
     session_started_at: UtcDatetime
 

@@ -41,7 +41,38 @@ class Settings(BaseSettings):
     # Changes (POST/PUT/DELETE) allowed per minute from one network address, across the whole API.
     write_limit_per_minute: int = 120
 
+    # --- AI Learning Studio -----------------------------------------------
+    # Uploaded files are kept here (default: a "learning" folder next to the database).
+    learning_storage_dir: str = ""
+    learning_max_file_bytes: int = Field(default=25_000_000, ge=1_000, le=200_000_000)
+    learning_max_user_bytes: int = 500_000_000
+    learning_max_pages: int = 1500
+    # Extracted text per file (characters).
+    learning_max_text_chars: int = 5_000_000
+    # A file that can't be read within this time is given up on.
+    learning_extract_timeout_seconds: float = 180.0
+    learning_max_repo_files: int = 300
+    learning_max_repo_file_bytes: int = 200_000
+    # Questions per minute for one user.
+    learning_ask_limit_per_minute: int = 15
+    # What one question may send to the AI provider. Raising these raises the cost of every question.
+    learning_max_passages: int = Field(default=6, ge=1, le=20)
+    learning_passage_token_budget: int = Field(default=3000, ge=300, le=20_000)
+    learning_recent_messages: int = Field(default=4, ge=0, le=20)
+    learning_history_token_budget: int = Field(default=800, ge=0, le=8_000)
+    # Source text for one lesson. A longer topic is taught in several parts.
+    learning_lesson_token_budget: int = Field(default=5000, ge=1000, le=30_000)
+    # Days until the next revision, after each successful one.
+    learning_review_days: list[int] = Field(default=[1, 3, 7, 14, 30, 60], min_length=1, max_length=20)
+    # Vector length. Shorter vectors need less space; changing this means re-indexing.
+    learning_embedding_dimensions: int = Field(default=512, ge=128, le=1536)
+    github_api_base: str = "https://api.github.com"
+    github_raw_base: str = "https://raw.githubusercontent.com"
+
     realtime_client_secret_ttl_seconds: int = 600
+    # How much of a voice conversation the coach keeps in mind (about 13 minutes of talking for OpenAI, 8 for Gemini).
+    # Every reply is charged for all of it. Beyond this the older half is dropped.
+    realtime_context_tokens: int = Field(default=12_000, ge=5_000, le=100_000)
     session_create_limit_per_minute: int = 6
     stale_session_minutes: int = 5
 
@@ -90,6 +121,16 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def learning_dir(self) -> Path:
+        if self.learning_storage_dir:
+            path = Path(self.learning_storage_dir)
+            return path if path.is_absolute() else BACKEND_DIR / path
+        url, prefix = self.resolved_database_url, "sqlite+aiosqlite:///"
+        if url.startswith(prefix) and ":memory:" not in url:
+            return Path(url[len(prefix):]).parent / "learning"
+        return BACKEND_DIR / "data" / "learning"
 
     @property
     def resolved_database_url(self) -> str:

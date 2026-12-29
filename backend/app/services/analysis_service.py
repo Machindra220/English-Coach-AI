@@ -6,7 +6,7 @@ import logging
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai_providers.base import ProviderError
+from app.ai_providers.base import ProviderError, StructuredResult
 from app.ai_providers.registry import ProviderRegistry
 from app.analysis.fluency import compute_metrics, fluency_score, words
 from app.analysis.prompts import (
@@ -130,21 +130,35 @@ class AnalysisService:
             await self._analyse(report)
         except (ProviderError, AppError) as exc:
             await self.db.rollback()
-            await self._fail(report_id, exc.message)
+            await self._fail(report_id, exc.message, getattr(exc, "usage", None))
         except Exception:
             log.exception("analysis crashed", extra={"report_id": report_id})
             await self.db.rollback()
             await self._fail(report_id, "Something went wrong while analysing this session. Please try again.")
 
-    async def _fail(self, report_id: int, message: str) -> None:
+    async def _fail(self, report_id: int, message: str, usage: StructuredResult | None = None) -> None:
         report = await self.db.get(SessionReport, report_id)
         if report is None:
             return
         report.status = "failed"
+        if usage is not None:  # the provider answered, so it probably charged for the call
+            self._record_usage(report, report.model, usage)
         report.error_message = message[:500]
         report.completed_at = utcnow()
         await self.db.commit()
         log.warning("analysis failed", extra={"report_id": report_id, "reason": message[:200]})
+
+    @staticmethod
+    def _record_usage(report: SessionReport, model: str, result: StructuredResult) -> None:
+        report.input_tokens = result.input_tokens
+        report.output_tokens = result.output_tokens
+        report.estimated_cost_usd = estimate_text_cost(
+            model,
+            input_tokens=result.input_tokens,
+            cached_input_tokens=result.cached_input_tokens,
+            output_tokens=result.output_tokens,
+            cache_write_tokens=result.cache_write_tokens,
+        )
 
     async def _analyse(self, report: SessionReport) -> None:
         session = await self.db.get(PracticeSession, report.session_id)
@@ -193,14 +207,7 @@ class AnalysisService:
         data = result.data
         requested_model = report.model
         report.model = result.model or report.model
-        report.input_tokens = result.input_tokens
-        report.output_tokens = result.output_tokens
-        report.estimated_cost_usd = estimate_text_cost(
-            requested_model,
-            input_tokens=result.input_tokens,
-            cached_input_tokens=result.cached_input_tokens,
-            output_tokens=result.output_tokens,
-        )
+        self._record_usage(report, requested_model, result)
 
         corrections = _clean_corrections(data.get("corrections") or [], turn_ids)
         for pos, c in enumerate(corrections):

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai_providers.registry import ProviderRegistry
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ForbiddenError, RateLimitExceeded
+from app.core.single_flight import one_at_a_time
 from app.core.passwords import DUMMY_HASH, PasswordPolicyError, check_password_rules, hash_password, needs_rehash, verify_password
 from app.core.time import as_utc, utcnow
 from app.models import AuthSession, Invite, LoginAttempt, User
@@ -141,14 +142,13 @@ class AuthService:
             check_password_rules(password, email=email, name=name)
         except PasswordPolicyError as exc:
             raise AppError(str(exc), code="weak_password", status_code=422) from exc
-        if await self.get_user_by_email(email):
-            raise ConflictError("An account with this email already exists. Sign in instead.", code="email_taken")
         invite = None
         if mode == "invite":
             invite = await self._valid_invite(invite_code)
             if invite is None:
                 log.warning("registration with invalid invite")
                 raise AppError("This invite code isn't valid or has expired.", code="invalid_invite", status_code=400)
+        # Says "this email is taken" only now, so without a code nobody can find out who has an account.
         user = await self.create_user(name=name, email=email, password=password)
         if invite is not None:
             # Mark used only if still unused (two people racing for one code: one wins).
@@ -179,7 +179,12 @@ class AuthService:
 
     # ---- login / logout -----------------------------------------------------------------
     async def login(self, *, email: str, password: str, remember: bool, ip: str, user_agent: str | None) -> LoginResult:
-        email = normalize_email(email)
+        # One at a time: many guesses sent at the same moment would otherwise all pass the failure count, and each
+        # password check needs 64 MB of memory.
+        async with one_at_a_time("login"):
+            return await self._login(email=normalize_email(email), password=password, remember=remember, ip=ip, user_agent=user_agent)
+
+    async def _login(self, *, email: str, password: str, remember: bool, ip: str, user_agent: str | None) -> LoginResult:
         email_key = fingerprint(email)
         await self._check_throttle(email_key, ip)
 

@@ -1,32 +1,51 @@
+import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "@/layouts/AppLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
-import { HistoryPage } from "@/pages/HistoryPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
-import { PracticePage } from "@/pages/PracticePage";
-import { PresentationCoachPage } from "@/pages/PresentationCoachPage";
-import { AnalyticsPage } from "@/pages/AnalyticsPage";
-import { MistakeNotebookPage } from "@/pages/MistakeNotebookPage";
-import { VocabularyPage } from "@/pages/VocabularyPage";
-import { SessionDetailPage } from "@/pages/SessionDetailPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { GuidePage } from "@/pages/GuidePage";
-import { WritingPracticePage } from "@/pages/WritingPracticePage";
+import { PageErrorBoundary, lazyPage } from "@/lib/lazyPage";
 import { ApiError } from "@/services/api/client";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { RequireAuth } from "@/auth/RequireAuth";
 import { LoginPage } from "@/pages/LoginPage";
-import { RegisterPage } from "@/pages/RegisterPage";
-import { AccountPage } from "@/pages/AccountPage";
+
+// The sign-in page and the dashboard are part of the first download; every other page is loaded when it is opened.
+const AccountPage = lazyPage(() => import("@/pages/AccountPage"), "AccountPage");
+const AnalyticsPage = lazyPage(() => import("@/pages/AnalyticsPage"), "AnalyticsPage");
+const GuidePage = lazyPage(() => import("@/pages/GuidePage"), "GuidePage");
+const HistoryPage = lazyPage(() => import("@/pages/HistoryPage"), "HistoryPage");
+const LearningCollectionPage = lazyPage(() => import("@/pages/learning/LearningCollectionPage"), "LearningCollectionPage");
+const LearningAnalyticsPage = lazyPage(() => import("@/pages/learning/LearningAnalyticsPage"), "LearningAnalyticsPage");
+const LearningGoalsPage = lazyPage(() => import("@/pages/learning/LearningGoalsPage"), "LearningGoalsPage");
+const LearningJournalPage = lazyPage(() => import("@/pages/learning/LearningJournalPage"), "LearningJournalPage");
+const LearningOverviewPage = lazyPage(() => import("@/pages/learning/LearningOverviewPage"), "LearningOverviewPage");
+const LearningStudioPage = lazyPage(() => import("@/pages/learning/LearningStudioPage"), "LearningStudioPage");
+const VoiceLearningPage = lazyPage(() => import("@/pages/learning/VoiceLearningPage"), "VoiceLearningPage");
+const ExplainPage = lazyPage(() => import("@/pages/learning/ExplainPage"), "ExplainPage");
+const ListenPage = lazyPage(() => import("@/pages/learning/ListenPage"), "ListenPage");
+const MistakeNotebookPage = lazyPage(() => import("@/pages/MistakeNotebookPage"), "MistakeNotebookPage");
+const NewCollectionPage = lazyPage(() => import("@/pages/learning/NewCollectionPage"), "NewCollectionPage");
+const PracticePage = lazyPage(() => import("@/pages/PracticePage"), "PracticePage");
+const PresentationCoachPage = lazyPage(() => import("@/pages/PresentationCoachPage"), "PresentationCoachPage");
+const RegisterPage = lazyPage(() => import("@/pages/RegisterPage"), "RegisterPage");
+const RevisionPage = lazyPage(() => import("@/pages/learning/RevisionPage"), "RevisionPage");
+const SessionDetailPage = lazyPage(() => import("@/pages/SessionDetailPage"), "SessionDetailPage");
+const SettingsPage = lazyPage(() => import("@/pages/SettingsPage"), "SettingsPage");
+const VocabularyPage = lazyPage(() => import("@/pages/VocabularyPage"), "VocabularyPage");
+const WritingPracticePage = lazyPage(() => import("@/pages/WritingPracticePage"), "WritingPracticePage");
 
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        // The backend often runs on this computer, so "offline" doesn't mean that it can't answer.
+        networkMode: "always",
+        refetchOnReconnect: true,
         refetchOnWindowFocus: false,
         retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
       },
+      mutations: { networkMode: "always" },
     },
   });
 }
@@ -35,7 +54,16 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="login" element={<LoginPage />} />
-      <Route path="register" element={<RegisterPage />} />
+      <Route
+        path="register"
+        element={
+          <PageErrorBoundary>
+            <Suspense fallback={null}>
+              <RegisterPage />
+            </Suspense>
+          </PageErrorBoundary>
+        }
+      />
       <Route
         element={
           <RequireAuth>
@@ -46,6 +74,17 @@ export function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="practice" element={<PracticePage />} />
         <Route path="presentation" element={<PresentationCoachPage />} />
+        <Route path="learning" element={<LearningStudioPage />} />
+        <Route path="learning/new" element={<NewCollectionPage />} />
+        <Route path="learning/overview" element={<LearningOverviewPage />} />
+        <Route path="learning/analytics" element={<LearningAnalyticsPage />} />
+        <Route path="learning/goals" element={<LearningGoalsPage />} />
+        <Route path="learning/journal" element={<LearningJournalPage />} />
+        <Route path="learning/revision" element={<RevisionPage />} />
+        <Route path="learning/voice" element={<VoiceLearningPage />} />
+        <Route path="learning/voice/:id/:topicId/explain" element={<ExplainPage />} />
+        <Route path="learning/voice/:id/:topicId/listen" element={<ListenPage />} />
+        <Route path="learning/:id" element={<LearningCollectionPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="history/:id" element={<SessionDetailPage />} />
         <Route path="mistakes" element={<MistakeNotebookPage />} />

@@ -6,6 +6,30 @@ import { SettingsPage } from "./SettingsPage";
 import { catalogFixture, comparisonFixture, mockBackend, providerStatus, renderWithProviders, settingsFixture } from "@/test/render";
 
 describe("SettingsPage", () => {
+  it("shows where the tokens went, and doesn't invent a price", async () => {
+    mockBackend({
+      "GET /api/catalog": catalogFixture,
+      "GET /api/settings": settingsFixture,
+      "GET /api/providers": providerStatus("valid"),
+      "GET /api/usage": {
+        days: 30,
+        areas: [
+          { key: "voice", label: "Voice conversations", calls: 40, input_tokens: 52000, cached_input_tokens: 30000, output_tokens: 9000, estimated_cost_usd: 0.31 },
+          { key: "learning", label: "AI Learning Studio", calls: 3, input_tokens: 9000, cached_input_tokens: 0, output_tokens: 1200, estimated_cost_usd: null },
+        ],
+        total_tokens: 71200,
+        estimated_cost_usd: 0.31,
+        note: "Token counts are reported by the AI provider.",
+      },
+    });
+    renderWithProviders(<SettingsPage />);
+    const row = (await screen.findByText("Voice conversations")).closest("tr")!;
+    expect(row).toHaveTextContent("30,000 at the lower cached price");
+    expect(row).toHaveTextContent("$0.31");
+    expect(screen.getByText("AI Learning Studio").closest("tr")).toHaveTextContent("No price known");
+    expect(screen.getByText("71,200 tokens in total")).toBeInTheDocument();
+  });
+
   it("validates and saves a new key without keeping it in the page", async () => {
     let configured = false;
     const { calls } = mockBackend({

@@ -6,7 +6,7 @@
  */
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { TranscriptLine } from "@/components/voice/TranscriptView";
-import { useVoiceSession, type VoiceSessionDeps } from "@/hooks/useVoiceSession";
+import { useVoiceSession, type StartParams, type VoiceSessionDeps } from "@/hooks/useVoiceSession";
 import { TAKE_QUESTIONS_CUE, VOICE_TOPIC } from "@/components/presentation/modes";
 import type { LevelKey, PresentationVoiceOptions } from "@/types/api";
 
@@ -14,6 +14,7 @@ export interface VoiceStartConfig {
   options: PresentationVoiceOptions;
   level: LevelKey;
   durationMin: number;
+  noise: StartParams["noise"];
 }
 
 export function usePresentationVoice(overrides?: Partial<VoiceSessionDeps>) {
@@ -30,11 +31,11 @@ export function usePresentationVoice(overrides?: Partial<VoiceSessionDeps>) {
   const { start: voiceStart, stop: voiceStop, requestResponse, reset } = voice;
 
   const start = useCallback(
-    async ({ options, level, durationMin }: VoiceStartConfig) => {
+    async ({ options, level, durationMin, noise }: VoiceStartConfig) => {
       sessionIdRef.current = null;
       startedRef.current = true;
       reset();
-      await voiceStart({ topic_key: VOICE_TOPIC[options.mode], level, duration_min: durationMin, presentation: options });
+      await voiceStart({ topic_key: VOICE_TOPIC[options.mode], level, duration_min: durationMin, presentation: options, noise });
     },
     [voiceStart, reset],
   );

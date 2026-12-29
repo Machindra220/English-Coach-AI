@@ -94,7 +94,7 @@ export function PracticePage({ voiceDeps }: { voiceDeps?: Partial<VoiceSessionDe
             <p className="text-sm text-muted-foreground">{levelLabel(state.session?.level ?? effectiveLevel)} level</p>
           </div>
           <div className="flex items-center gap-3">
-            <ConnectionBadge status={state.status} unstable={state.unstable} paused={state.paused} />
+            <ConnectionBadge status={state.status} unstable={state.unstable} reconnecting={state.reconnecting} paused={state.paused} />
             <span className="flex items-center gap-1.5 font-mono text-sm tabular-nums text-muted-foreground" aria-label="Session timer">
               <Clock className="size-4" />
               {formatDuration(state.elapsedSeconds)} / {formatDuration(plannedSeconds)}
@@ -224,7 +224,7 @@ export function PracticePage({ voiceDeps }: { voiceDeps?: Partial<VoiceSessionDe
           </div>
         </section>
 
-        <aside>
+        <aside aria-label="Session settings">
           <Card className="lg:sticky lg:top-8">
             <CardHeader>
               <CardTitle>Session setup</CardTitle>
@@ -279,16 +279,15 @@ export function PracticePage({ voiceDeps }: { voiceDeps?: Partial<VoiceSessionDe
                     topic_key: topic,
                     level: effectiveLevel,
                     duration_min: effectiveDuration,
-                    // Gemini has no server-side noise reduction, so laptop mics get the browser's instead.
-                    browserNoiseSuppression:
-                      settings.data?.mic_type === "off" || (settings.data?.preferred_provider === "gemini" && settings.data?.mic_type === "laptop"),
+                    noise: { setting: settings.data?.mic_type ?? "auto", provider: settings.data?.preferred_provider ?? "openai" },
                   })
                 }
               >
                 {keyReady ? <Mic /> : <KeyRound />} Start practice
               </Button>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Your browser will ask for microphone access. Audio goes directly to OpenAI and is not recorded. The text transcript is
+                Your browser will ask for microphone access. Background noise is reduced automatically. Audio goes directly to
+                your AI provider and is not recorded here. The text transcript is
                 saved on this computer so you can review it in Practice History.
               </p>
             </CardContent>

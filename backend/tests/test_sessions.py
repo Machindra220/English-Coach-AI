@@ -236,11 +236,12 @@ def test_mic_type_controls_noise_reduction(configured_client, openai_mock, mic, 
     assert sent["session"]["audio"]["input"]["noise_reduction"] == expected
 
 
-def test_older_transcription_model_uses_single_language(configured_client, openai_mock):
-    configured_client.put("/api/settings", json={"transcription_model": "gpt-4o-transcribe"})
+def test_retiring_transcription_models_are_gone(configured_client, openai_mock):
+    assert configured_client.put("/api/settings", json={"transcription_model": "gpt-4o-transcribe"}).status_code == 422
+    configured_client.put("/api/settings", json={"transcription_model": "gpt-live-transcribe"})
     start(configured_client)
     t = json.loads(openai_mock.calls[-1].request.content)["session"]["audio"]["input"]["transcription"]
-    assert t["language"] == "en" and "languages" not in t and "prompt" in t
+    assert t["languages"] == ["en"] and "language" not in t and "prompt" in t
 
 
 def test_rejected_transcription_options_fall_back(configured_client, openai_mock):
@@ -259,8 +260,8 @@ def test_rejected_transcription_options_fall_back(configured_client, openai_mock
     openai_mock.post("/realtime/client_secrets").mock(side_effect=handler)
     r = start(configured_client)
     assert r.status_code == 201, r.text
-    # full config -> minimal config -> long-standing fallback model
-    assert [t["model"] for t in seen] == ["gpt-transcribe", "gpt-transcribe", "gpt-4o-transcribe"]
+    # full config -> minimal config -> the other current model
+    assert [t["model"] for t in seen] == ["gpt-transcribe", "gpt-transcribe", "gpt-live-transcribe"]
     assert seen[1] == {"model": "gpt-transcribe"}
     sid = r.json()["session"]["id"]
     assert configured_client.get(f"/api/sessions/{sid}").status_code == 200

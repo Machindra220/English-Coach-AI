@@ -61,6 +61,9 @@ TOPICS: list[Topic] = [
           "The learner gives a short presentation on camera; you are the audience.", "Invite them to start.", hidden=True),
     Topic("pc_meeting", "Presentation Coach: Business meeting", "Camera meeting practice.",
           "A workplace meeting practised on camera.", "Open the meeting.", hidden=True),
+    # AI Learning Studio. Instructions come from prompts/learning_talk.py.
+    Topic("learn_topic", "Learning Studio: Live tutor", "A conversation about a topic you are studying.",
+          "A tutor talks with the learner about a topic from their own material.", "Ask what is still unclear.", hidden=True),
 ]
 
 LEVELS: list[Level] = [
@@ -80,5 +83,6 @@ DURATIONS_MIN: list[int] = [5, 10, 15, 20, 30]
 
 TOPICS_BY_KEY = {t.key: t for t in TOPICS}
 VOICE_TOPICS: list[Topic] = [t for t in TOPICS if not t.hidden]
+LEARNING_TOPIC = "learn_topic"
 PRESENTATION_TOPIC_BY_MODE = {"interview": "pc_interview", "presentation": "pc_presentation", "meeting": "pc_meeting"}
 LEVELS_BY_KEY = {lv.key: lv for lv in LEVELS}

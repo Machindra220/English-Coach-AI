@@ -18,9 +18,13 @@ async def request_with_retry(
     *,
     max_retries: int,
     retry_on_429: bool = True,
+    resend_after_timeout: bool = True,
     **kwargs,
 ) -> httpx.Response:
     """Retry on network errors and 5xx (and 429 unless it's a quota error).
+
+    resend_after_timeout=False: a request the provider received but answered too slowly is not sent
+    again. The provider may still finish (and bill) the first one, so resending can cost twice.
 
     Never logs headers or bodies, so credentials can't leak through here.
     """
@@ -30,7 +34,7 @@ async def request_with_retry(
         try:
             response = await client.request(method, url, **kwargs)
         except (httpx.TimeoutException, httpx.NetworkError) as exc:
-            if attempt >= max_retries:
+            if attempt >= max_retries or (isinstance(exc, httpx.ReadTimeout) and not resend_after_timeout):
                 raise
             log.warning(
                 "transient network error, retrying",

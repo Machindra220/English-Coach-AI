@@ -6,6 +6,9 @@ import { LoadError, Loading } from "@/components/QueryState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ReadingVoiceCard } from "@/components/settings/ReadingVoiceCard";
+import { VoiceConsentCard } from "@/components/settings/VoiceConsentCard";
+import { UsageCard } from "@/components/settings/UsageCard";
 import type { ThemePreference } from "@/theme/theme";
 import { useTheme } from "@/theme/useTheme";
 import { Input } from "@/components/ui/input";
@@ -55,9 +58,12 @@ export function SettingsPage() {
           voices={providerCatalog.voices}
           durations={catalog.data!.durations_min}
         />
+        <ReadingVoiceCard />
+        <VoiceConsentCard />
         <FeedbackCard settings={settings.data!} analysisModels={providerCatalog.analysis_models} />
         <AppearanceCard />
         <ComparisonCard />
+        <UsageCard />
         <CostCard pricing={catalog.data!.pricing} />
       </div>
     </PageContainer>
@@ -130,7 +136,7 @@ function ApiKeyCard({ status, helpUrl }: { status: ProviderStatus; helpUrl: stri
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle as="h2" className="flex items-center gap-2">
             <KeyRound className="size-4" /> {status.name} API key
           </CardTitle>
           <StatusBadge status={status.status} />
@@ -218,7 +224,7 @@ function AppearanceCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Appearance</CardTitle>
+        <CardTitle as="h2">Appearance</CardTitle>
         <CardDescription>Saved in this browser. You can also switch with the sun/moon button in the menu.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -296,7 +302,7 @@ function VoicePreferencesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Coach preferences</CardTitle>
+        <CardTitle as="h2">Coach preferences</CardTitle>
         <CardDescription>
           Options for {providerId === "gemini" ? "Google Gemini" : "OpenAI"}. Changes apply to your next practice session.
         </CardDescription>
@@ -327,9 +333,10 @@ function VoicePreferencesCard({
         />
         <OptionSelect
           id="mic-type"
-          label="Microphone"
+          label="Microphone and noise reduction"
           value={settings.mic_type}
           options={[
+            { value: "auto", label: "Automatic", hint: "Recognises a headset or a laptop microphone and reduces background noise to match. Recommended." },
             { value: "laptop", label: "Laptop or desk microphone", hint: "Noise reduction tuned for built-in and desk mics." },
             { value: "headset", label: "Headset or earbuds", hint: "Noise reduction tuned for a mic close to your mouth. Best accuracy." },
             { value: "off", label: "Browser noise suppression", hint: "Uses your browser's noise suppression instead. Try this if words get cut off." },
@@ -367,7 +374,7 @@ function FeedbackCard({ settings, analysisModels }: { settings: UserSettings; an
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Feedback reports</CardTitle>
+        <CardTitle as="h2">Feedback reports</CardTitle>
         <CardDescription>
           After a session, your transcript (text only) is sent to your AI provider to check grammar, vocabulary and fluency. In Sentence
           Practice, your recording is sent for transcription and then discarded.
@@ -407,7 +414,7 @@ function CostCard({ pricing }: { pricing: Catalog["pricing"] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Usage cost estimates</CardTitle>
+        <CardTitle as="h2">Usage cost estimates</CardTitle>
         <CardDescription>{pricing.note}</CardDescription>
       </CardHeader>
       <CardContent>

@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import type { VoiceStatus } from "@/hooks/useVoiceSession";
 
-export function ConnectionBadge({ status, unstable, paused }: { status: VoiceStatus; unstable: boolean; paused: boolean }) {
+export function ConnectionBadge({ status, unstable, reconnecting = false, paused }: { status: VoiceStatus; unstable: boolean; reconnecting?: boolean; paused: boolean }) {
+  if (status === "live" && reconnecting) return <Badge variant="warning">Reconnecting…</Badge>;
   if (status === "live" && unstable) return <Badge variant="warning">Connection unstable</Badge>;
   if (status === "live" && paused) return <Badge variant="neutral">Paused</Badge>;
   if (status === "live")

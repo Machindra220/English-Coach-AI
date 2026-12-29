@@ -130,3 +130,74 @@
     animation: none;
   }
 }
+
+/* AI Learning Studio: documents and answers written in Markdown. */
+.learning-prose {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.learning-prose > * + * {
+  margin-top: 0.75em;
+}
+.learning-prose :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.25em;
+}
+.learning-prose > :first-child {
+  margin-top: 0;
+}
+.learning-prose :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.learning-prose ul {
+  list-style: disc;
+}
+.learning-prose ol {
+  list-style: decimal;
+}
+.learning-prose li + li,
+.learning-prose li > :is(ul, ol) {
+  margin-top: 0.3em;
+}
+.learning-prose a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.learning-prose blockquote {
+  border-left: 3px solid var(--color-border);
+  padding-left: 0.9em;
+  color: var(--color-muted-foreground);
+}
+.learning-prose code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  font-size: 0.875em;
+  background: var(--color-muted);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+}
+.learning-prose pre {
+  overflow-x: auto;
+  overflow-wrap: normal;
+  background: var(--color-muted);
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.9rem;
+}
+.learning-prose pre code {
+  background: none;
+  padding: 0;
+}
+.learning-prose table {
+  border-collapse: collapse;
+  font-size: 0.925em;
+}
+.learning-prose :is(th, td) {
+  border: 1px solid var(--color-border);
+  padding: 0.35em 0.6em;
+  text-align: left;
+  overflow-wrap: normal;
+}
+.learning-prose th {
+  background: var(--color-muted);
+}

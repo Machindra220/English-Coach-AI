@@ -79,6 +79,8 @@ Unknown fields in login, register, profile and password bodies are rejected with
   `Cache-Control: no-store`. Rate limited. Any other active session of the user is marked `interrupted`.
 
 - AI Presentation Coach voice modes add `"presentation": {"mode": "interview"|"presentation"|"meeting", "interview_type": "general"|"technical", "role": "≤120", "presentation_topic": "self_introduction"|"technical_project"|"business_idea"|"production_incident"|"status_update", "meeting_scenario": "project_update"|"technical_issue"|"delay"|"stakeholder_questions"|"risks", "topic": "≤200"}` with the hidden `topic_key` `pc_interview` / `pc_presentation` / `pc_meeting` (they must match, otherwise 422 `invalid_topic`). Presentation mode with OpenAI creates the session with `turn_detection.create_response: false` and `interrupt_response: false`. Hidden topics are not listed by `GET /catalog`.
+- `POST /sessions` also takes `"microphone": "headset"|"laptop"` (what the browser found), used when `mic_type` is `auto`.
+- `POST /sessions/{id}/reconnect` body `{"presentation"?, "microphone"?}` → a new `connection` for the same active session after the voice connection was lost. The coach gets the last messages. 409 if the session is over. Rate limited.
 - `POST /sessions/{id}/messages` body `{"messages":[{"provider_item_id":"item_1","role":"user","text":"...","is_complete":true,"sequence":2,"spoken_at":"..."}]}` (1–100 messages) → `{"saved": n}`. Idempotent per `provider_item_id`; a later, longer or completed version replaces an earlier one. Empty text is ignored. Allowed while active and for 5 minutes after the end.
 - `POST /sessions/{id}/usage` body `{"provider_response_id":"resp_1","kind":"response"|"transcription","input_text_tokens":..,"input_audio_tokens":..,"input_cached_tokens":..,"output_text_tokens":..,"output_audio_tokens":..,"audio_seconds":..}` → 204. Idempotent.
 - `POST /sessions/{id}/heartbeat` → 204 (409 if ended).
@@ -87,6 +89,8 @@ Unknown fields in login, register, profile and password bodies are rejected with
 - `GET /sessions/{id}` → session plus `messages` (in conversation order) and `usage` `{responses, input_tokens, output_tokens, estimated_cost_usd, cost_complete, price_table_version}`.
 
 ## Stats
+
+- `GET /usage?days=30` (1 to 366) → `{days, areas: [{key: "voice"|"reports"|"writing"|"presentation"|"learning", label, calls, input_tokens, cached_input_tokens, output_tokens, estimated_cost_usd}], total_tokens, estimated_cost_usd, note}`. Only what providers reported.
 
 - `GET /stats/summary` → `{total_sessions, completed_sessions, total_speaking_minutes, total_user_messages, current_level, recent_sessions}`. Computed from saved data only.
 
@@ -186,3 +190,63 @@ Only numeric summaries are sent: no images, video or landmarks.
 - `GET /presentation/progress?mode=&days=` (Phase 3) → `{sessions, usable_sessions, practice_minutes, this_month_minutes, last_month_minutes, points: [{id, started_at, mode, data_quality, duration_sec, facing_camera_pct, looking_down_pct, shoulders_level_pct, out_of_frame_per_min}], frequent_areas: [{area, sessions}]}`. `mode` is optional (`camera_only|interview|presentation|meeting`), `days` 1–3650 (omit for all time). Points are oldest first and leave out sessions with `insufficient` data; a value is `null` when it wasn't measured. `frequent_areas`: top 6 improvement areas by number of sessions.
 - Voice sessions (`POST /sessions` `presentation` object, Phase 3 values): `interview_type` `general|technical|behavioural`; `presentation_topic` adds `client_pitch|product_demo|public_speech`; `meeting_scenario` adds `daily_standup|giving_feedback|negotiation|client_call`.
 - `GET/PUT /settings` include `presentation_coach` (`female` | `male`).
+
+## AI Learning Studio
+
+All under `/learning`. Other users' records answer 404.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /learning/collections` | Collections with sources, status, consent and reading position |
+| `POST /learning/collections` | `{title, description?, search_mode: "hybrid"\|"keyword", consent}` → 201 |
+| `GET`, `PUT`, `DELETE /learning/collections/{id}` | Read; change title, search mode or consent; delete with files and conversations |
+| `POST /learning/collections/{id}/files?filename=book.pdf` | Raw file as the body → 201. Errors: `unsupported_file` 415, `invalid_file` / `empty_file` 422, `duplicate_file` 409, `file_too_large` / `storage_full` 413 |
+| `POST /learning/github/preview` | `{url}` → branch, commit, files, suggested files. Saves nothing. 10 per minute |
+| `POST /learning/collections/{id}/github` | `{url, branch, commit_sha, paths}` → 201 |
+| `GET /learning/collections/{id}/outline` | Documents and sections without text |
+| `POST /learning/collections/{id}/session` | `{fresh}`: continue the latest conversation, or start a new one |
+| `GET`, `DELETE /learning/sources/{id}` | Status and progress; remove |
+| `POST /learning/sources/{id}/reprocess`, `/refresh` | Read again; move a repository to its latest commit |
+| `GET /learning/sections/{id}` | Text of one section |
+| `PUT /learning/sessions/{id}/position` | `{section_id}` → 204 |
+| `POST /learning/sessions/{id}/ask` | `{question, section_id?, topic_id?, scope: "auto"\|"section", deep, request_id?}` (the same `request_id` again returns the first answer) → question and answer with citations and usage. Errors: `consent_required`, `no_material` 409. The limit of 15 per minute counts all AI requests of the Learning Studio |
+| `GET /learning/collections/{id}/plan` | Topics with progress, level, goal, current topic, sections not in the plan |
+| `POST /learning/collections/{id}/plan` | `{method: "ai"\|"outline"\|"goal", level, goal?}`: make or replace the plan; progress is kept. Errors: `no_material`, `no_plan`, `consent_required` 409 |
+| `PUT /learning/collections/{id}/plan` | `{level}` |
+| `POST /learning/collections/{id}/topics` | `{section_id}` → the topic for this section, made if needed |
+| `PUT /learning/collections/{id}/topics/order` | `{topic_ids}`: all ids of the plan. `plan_changed` 409 |
+| `PUT`, `DELETE /learning/topics/{id}` | `{title?, status?: "in_progress"\|"completed", part?, step?, felt?: "easy"\|"ok"\|"hard"}`; remove |
+| `GET /learning/topics/{id}/lessons?part=1` | Saved lesson and explanations of a part. Never calls the AI |
+| `POST /learning/topics/{id}/lessons` | `{part, variant: "lesson"\|"again"\|"simple"\|"examples"\|"deep"\|"diagram"\|"code", renew}` → the saved one, or a new one |
+| `GET`, `POST /learning/topics/{id}/resources` | Found pages; `{wish?}` searches the web. `web_search_unavailable` 409 |
+| `GET /learning/collections/{id}/resources`, `PUT /learning/resources/{id}` | Saved pages; `{saved}` |
+| `GET`, `POST /learning/topics/{id}/practice` | Counts, understanding and revision date; `{part, want: "both"\|"questions"\|"cards"}` writes practice. Errors: `empty_practice`, `too_much_practice` 409 |
+| `POST /learning/topics/{id}/quiz` | → `{round, questions}` without the answers. No AI |
+| `POST /learning/questions/{id}/answer` | `{round, choice?}` or `{round, text?}`; neither means "I don't know". Repeating a round returns the saved result. AI only for text |
+| `DELETE /learning/questions/{id}` | Remove a question and its results |
+| `POST /learning/topics/{id}/review` | `{round?}`: set the next revision date. `no_answers` 409 |
+| `GET /learning/topics/{id}/recap`, `/cards` | Recap from saved content; cards of the topic |
+| `GET`, `POST /learning/collections/{id}/cards` | Cards; `{front, back, topic_id?}` → 201 |
+| `PUT`, `DELETE /learning/cards/{id}`, `POST /learning/cards/{id}/review` | Change; remove; `{rating: "again"\|"hard"\|"easy"}` |
+| `GET /learning/revision?collection_id=` | Due cards and topics with reasons, mistakes, what comes next |
+| `GET`, `POST /learning/collections/{id}/notes`, `PUT`, `DELETE /learning/notes/{id}` | Notes: `{kind, title, body, topic_id?, section_id?}`; `{title?, body?, done?}` |
+| `GET`, `POST /learning/topics/{id}/tasks` | Hands-on tasks; `{size: "exercise"\|"project", wish?}` writes one |
+| `PUT`, `DELETE /learning/tasks/{id}` | `{done?, submission?}`; remove |
+| `POST /learning/tasks/{id}/hint`, `/solution`, `/review` | Next hint (no AI); solution, written once; `{submission, deep}` |
+| `GET`, `POST /learning/journal` | Entries, newest first; filters `q`, `start`, `end`, `collection_id`, `topic_id`, `kind`, `understanding`, `drafts`, `limit`, `offset`. `POST {client_id, title, ...}` → 201; the same `client_id` changes that entry |
+| `GET`, `PUT`, `DELETE /learning/journal/{id}` | One entry; only the fields that are sent change |
+| `GET /learning/journal/summary` | Totals, and the courses and topics to filter by |
+| `GET`, `POST /learning/journal/reflection` | Today's results and questions (no AI); `{answers: [{key, text}], use_ai, understanding?}` → entry. One AI call with `use_ai: true` |
+| `GET /learning/activity`, `POST /learning/activity/time` | Study time, streak, finished steps, eight weeks; `{seconds, collection_id?, topic_id?}` adds up to 120 measured seconds |
+| `GET /learning/voice`, `GET /learning/voice/status`, `PUT /learning/voice/consent` | Unfinished sessions and last explanations; provider, consent and natural voice; `{allow}` |
+| `POST /learning/voice/sessions`, `PUT`, `DELETE /learning/voice/sessions/{id}` | `{topic_id, mode: learn or explain, fresh}` starts or continues; `{transcript?, part?, position?, status?}` |
+| `POST /learning/voice/sessions/{id}/clips?clip_id=&seconds=` | Body: one recording. Returns its text; the same `clip_id` is written down once |
+| `POST /learning/voice/sessions/{id}/check` | `{transcript}` → result, one AI call. `422 tell_me_more` without AI if there is too little |
+| `GET /learning/topics/{id}/teachbacks` | All attempts of a topic |
+| `POST /learning/teachbacks/{id}/answer`, `POST .../journal`, `DELETE .../transcript` | Complete explanation from the lesson; journal draft; delete the learner's words. No AI |
+| `POST /learning/voice/speech` | `{topic_id, text}` → WAV in the natural voice. `409 voice_changed_text` if it changed the words |
+| `GET /learning/analytics?start=&end=&collection_id=` | Totals, weeks, months, topics with levels, trends, gaps, recommendations. No AI |
+| `GET`, `POST`, `DELETE /learning/analytics/summary` | The saved summary and whether a new one makes sense; write one (one AI call, `409 nothing_new` without enough new results); delete |
+| `GET`, `POST /learning/goals`, `PUT`, `DELETE /learning/goals/{id}`, `PUT .../status` | Goals with their progress; `{title, period, metric, target, collection_id, topic_scope, topic_ids, target_date, activity}`; `{status: "active"\|"finished"}` |
+| `GET /learning/usage/report?start=&end=&collection_id=` | The same by day, plus failed calls, tokens per study session, and saved lessons and quizzes used again. No AI |
+| `GET /learning/usage?collection_id=&session_id=` | Tokens and estimated cost per task and model |

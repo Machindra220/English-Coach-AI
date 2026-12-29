@@ -4,12 +4,35 @@ import json
 import logging
 import re
 
+from starlette.middleware.gzip import GZipMiddleware
+
 from app.core.config import Settings
 
 log = logging.getLogger("app.security")
 
-_PRACTICE_UPLOAD = re.compile(r"^/api/practice/items/\d+/attempts$")
+_PRACTICE_UPLOAD = re.compile(r"^/api/(practice/items/\d+/attempts|learning/voice/sessions/\d+/clips)$")
+_LEARNING_UPLOAD = re.compile(r"^/api/learning/collections/\d+/files$")
+# Sign-in; starting or reconnecting a voice session; spoken audio.
+_NOT_COMPRESSED = re.compile(r"^/api/(auth(/|$)|sessions$|sessions/\d+/reconnect$|.*/(speech|audio)$)")
+DRAIN_BYTES = 60_000_000
 _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+class CompressionMiddleware:
+    """Sends JSON compressed (usually a quarter to a tenth of the size), which matters on slow connections.
+
+    Sign-in answers carry the CSRF token and voice-session answers a short-lived credential. Those stay
+    uncompressed, so their size can never give away anything about the secret in them (BREACH). Audio is compressed already.
+    """
+
+    def __init__(self, app, minimum_size: int = 1000):
+        self.app = app
+        self.compressed = GZipMiddleware(app, minimum_size=minimum_size, compresslevel=5)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not _NOT_COMPRESSED.match(scope.get("path", "")):
+            return await self.compressed(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:
@@ -54,7 +77,7 @@ class BodySizeLimitMiddleware:
     """Rejects request bodies over the limit with 413, before the app reads them all.
 
     MAX_REQUEST_BYTES (1 MB) for normal API calls; practice recordings may be up to
-    MAX_PRACTICE_AUDIO_BYTES. Checks Content-Length first and also counts streamed bytes.
+    MAX_PRACTICE_AUDIO_BYTES and learning material up to LEARNING_MAX_FILE_BYTES. Checks Content-Length first and also counts streamed bytes.
     """
 
     def __init__(self, app, settings: Settings):
@@ -64,6 +87,8 @@ class BodySizeLimitMiddleware:
     def _limit(self, path: str) -> int:
         if _PRACTICE_UPLOAD.match(path):
             return self.settings.max_practice_audio_bytes + 64_000
+        if _LEARNING_UPLOAD.match(path):
+            return self.settings.learning_max_file_bytes + 64_000
         return self.settings.max_request_bytes
 
     async def __call__(self, scope, receive, send):
@@ -74,6 +99,7 @@ class BodySizeLimitMiddleware:
             if key == b"content-length":
                 try:
                     if int(value) > limit:
+                        await self._drain(receive)
                         return await self._reject(send, scope)
                 except ValueError:
                     pass
@@ -105,6 +131,16 @@ class BodySizeLimitMiddleware:
             await send(message)
 
         await self.app(scope, counting_receive, tracking_send)
+
+    async def _drain(self, receive):
+        """Throws the body away before answering. Otherwise the connection breaks while the browser is still sending,
+        and the learner sees "no connection" instead of "too large"."""
+        seen = 0
+        while seen < DRAIN_BYTES:
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if message["type"] != "http.request" or not message.get("more_body"):
+                return
 
     async def _reject(self, send, scope):
         log.warning("request body too large", extra={"path": scope.get("path")})

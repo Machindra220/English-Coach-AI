@@ -15,11 +15,12 @@ TRANSPORT = {"openai": "WebRTC (browser to OpenAI)", "gemini": "WebSocket (brows
 NOTES = {
     "openai": [
         "Separate transcription model for your speech (you can choose it in Settings).",
-        "Noise reduction for laptop or headset microphones.",
+        "Noise reduction by OpenAI, matched to your microphone.",
     ],
     "gemini": [
         "Lower audio price per token than OpenAI's models.",
         "Your speech is transcribed by the Live model itself.",
+        "Noise reduction by your browser. Needs more bandwidth than OpenAI while you speak.",
         "Free tier available in Google AI Studio (Google may use free-tier data to improve its products).",
     ],
 }

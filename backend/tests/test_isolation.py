@@ -54,9 +54,10 @@ def test_user_b_cannot_read_change_or_delete_user_a_records(client, openai_mock)
         ("POST", f"/api/sessions/{sid}/heartbeat", None),
         ("POST", f"/api/sessions/{sid}/end", {"reason": "user_ended"}),
         ("POST", f"/api/sessions/{sid}/report", None),
+        ("POST", f"/api/sessions/{sid}/reconnect", {}),
         ("PUT", f"/api/practice/items/{correction_id}/status", {"status": "learned"}),
         ("PUT", f"/api/vocabulary/{vocab_id}/status", {"status": "learned"}),
-        ("POST", f"/api/writing/{writing_id}/exercises/0/attempts", {"answer": "I need to finish the slides."}),
+        ("POST", f"/api/writing/{writing_id}/exercises/{0}/attempts", {"answer": "I need to finish the slides."}),
         ("DELETE", f"/api/writing/{writing_id}", None),
         ("DELETE", f"/api/presentation/sessions/{pres_id}", None),
         ("POST", f"/api/presentation/sessions/{pres_id}/plan", None),
@@ -66,6 +67,9 @@ def test_user_b_cannot_read_change_or_delete_user_a_records(client, openai_mock)
         assert r.status_code in (400, 404, 422), f"{method} {url} -> {r.status_code} {r.text[:200]}"
         assert r.status_code != 200
 
+    recording = client.post(f"/api/practice/items/{correction_id}/attempts", content=b"x" * 2000, headers={"Content-Type": "audio/webm"})
+    assert recording.status_code == 404
+
     # Lists and summaries only show B's (empty) data.
     assert client.get("/api/sessions").json()["total"] == 0
     assert client.get("/api/practice/items").json()["total"] == 0
@@ -73,6 +77,7 @@ def test_user_b_cannot_read_change_or_delete_user_a_records(client, openai_mock)
     assert client.get("/api/writing").json()["total"] == 0
     assert client.get("/api/presentation/sessions").json()["total"] == 0
     assert client.get("/api/stats/summary").json()["total_sessions"] == 0
+    assert client.get("/api/usage").json()["areas"] == []
     analytics = client.get("/api/analytics").json()
     assert analytics["total_sessions"] == 0 and analytics["vocabulary_total"] == 0
     # B has their own settings and no saved key; A's key is never visible.
@@ -95,3 +100,19 @@ def test_user_b_cannot_read_change_or_delete_user_a_records(client, openai_mock)
     assert client.get("/api/vocabulary").json()["items"][0]["status"] != "learned"
     assert client.get("/api/providers").json()[0]["status"] == "valid"
     assert client.get("/api/settings").json()["voice"] == "cedar"
+
+
+def test_every_route_with_an_id_is_covered_by_the_isolation_tests(client):
+    """A new route that takes an id must be added to the test above or to test_learning_security.py."""
+    import re
+    from pathlib import Path
+
+    here = Path(__file__).parent
+    tested = "".join((here / name).read_text(encoding="utf-8") for name in ("test_isolation.py", "test_learning_security.py"))
+    tested = re.sub(r"\{[^{}]*\}", "{}", tested.replace("{base}", "/api/learning"))
+    paths = client.app.openapi()["paths"]
+    own = [p for p in paths if re.search(r"_id\}", p)]
+    assert len(own) > 30
+    # The upload is sent with the upload() helper.
+    missing = [p for p in own if re.sub(r"\{[^}]*\}", "{}", p) not in tested and not p.endswith("/files")]
+    assert missing == []

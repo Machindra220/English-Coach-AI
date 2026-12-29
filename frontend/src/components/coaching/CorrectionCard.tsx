@@ -31,7 +31,7 @@ export function CorrectionCard({ correction: c, actions, listen = true }: { corr
           {c.original}
         </Line>
         {variantsOf(c).map((v) => (
-          <Line key={v.key} label={VARIANT_LABEL[v.key]} tone={v.key} action={listen ? <ListenButton src={api.speechUrl(c.id, v.key)} variant="ghost" /> : undefined}>
+          <Line key={v.key} label={VARIANT_LABEL[v.key]} tone={v.key} action={listen ? <ListenButton text={v.text} src={api.speechUrl(c.id, v.key)} variant="ghost" /> : undefined}>
             {v.text}
           </Line>
         ))}

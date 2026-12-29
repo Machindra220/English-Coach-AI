@@ -56,11 +56,13 @@ export interface UserSettings {
   voice: string;
   default_level: LevelKey;
   default_duration_min: number;
-  mic_type: "headset" | "laptop" | "off";
+  mic_type: "auto" | "headset" | "laptop" | "off";
   analysis_model: string;
   auto_analyze: boolean;
   store_audio: boolean;
   presentation_coach: CoachGender;
+  /** Journal entries are added when a topic, quiz, task or revision is finished. */
+  auto_journal: boolean;
 }
 
 export type ProviderKeyStatus = "valid" | "invalid" | "unchecked" | "not_configured";
@@ -287,6 +289,7 @@ export interface SessionReport {
 }
 
 export interface PracticeItem extends Correction {
+  provider: string;
   session_topic: string;
   session_started_at: string;
 }
@@ -726,4 +729,29 @@ export interface RegisterIn {
   password: string;
   invite_code?: string;
   remember: boolean;
+}
+
+/** Sent again when a lost voice connection is replaced. */
+export interface ReconnectParams {
+  presentation?: PresentationVoiceOptions;
+  /** Live tutor of the AI Learning Studio. */
+  learning?: { voice_session_id: number };
+  /** The kind of microphone in use, for automatic noise reduction. */
+  microphone?: "headset" | "laptop";
+}
+
+export interface AppUsage {
+  days: number;
+  areas: {
+    key: string;
+    label: string;
+    calls: number;
+    input_tokens: number;
+    cached_input_tokens: number | null;
+    output_tokens: number;
+    estimated_cost_usd: number | null;
+  }[];
+  total_tokens: number;
+  estimated_cost_usd: number | null;
+  note: string;
 }

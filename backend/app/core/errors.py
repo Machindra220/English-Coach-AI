@@ -98,6 +98,11 @@ def register_error_handlers(app: FastAPI) -> None:
             headers=getattr(exc, "headers", None),
         )
 
+    @app.exception_handler(OverflowError)
+    async def _too_large_id(_: Request, exc: OverflowError) -> JSONResponse:
+        # An id in the address that is larger than any the database can hold.
+        return JSONResponse(status_code=404, content={"error": {"code": "not_found", "message": "Not found."}})
+
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
         log.exception("unhandled error")

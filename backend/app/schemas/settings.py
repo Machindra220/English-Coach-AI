@@ -17,6 +17,7 @@ class SettingsOut(ApiModel):
     mic_type: str
     analysis_model: str
     auto_analyze: bool
+    auto_journal: bool
     store_audio: bool
     presentation_coach: str
 
@@ -28,9 +29,10 @@ class SettingsUpdate(ApiModel):
     voice: str | None = Field(default=None, min_length=1, max_length=40)
     default_level: LevelKey | None = None
     default_duration_min: int | None = Field(default=None, ge=1, le=60)
-    mic_type: Literal["headset", "laptop", "off"] | None = None
+    mic_type: Literal["auto", "headset", "laptop", "off"] | None = None
     analysis_model: str | None = Field(default=None, min_length=1, max_length=80)
     auto_analyze: bool | None = None
+    auto_journal: bool | None = None
     presentation_coach: Literal["male", "female"] | None = None
 
 

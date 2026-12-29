@@ -18,6 +18,7 @@ describe("GuidePage", () => {
       ["Open Writing Practice", "/writing"],
       ["Open Progress Analytics", "/analytics"],
       ["Open AI Presentation Coach", "/presentation"],
+      ["Open AI Learning Studio", "/learning"],
       ["See body-language progress", "/presentation?tab=progress"],
     ]) {
       expect(screen.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", href);

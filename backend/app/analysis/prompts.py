@@ -5,7 +5,7 @@ Bump ANALYSIS_PROMPT_VERSION when the wording or schema changes meaningfully.
 
 from app.prompts.catalog import LEVELS_BY_KEY, TOPICS_BY_KEY, VOICE_TOPICS
 
-ANALYSIS_PROMPT_VERSION = "analysis-v1"
+ANALYSIS_PROMPT_VERSION = "analysis-v2"
 
 CATEGORIES = [
     "tense",
@@ -58,7 +58,8 @@ Your job:
    - category, severity ("important" if it changes meaning, sounds unprofessional or is a repeated pattern; else "minor"),
    - is_grammar_error: true for grammatical errors; false when the sentence is grammatical but unnatural or could be
      improved.
-   Include every important mistake. Skip trivial slips that don't matter in speech. If the learner said something
+   If natural or professional would be the same as an earlier version, leave it empty instead of repeating it.
+   Include every important mistake. When the same mistake is repeated, show it once or twice with the clearest sentences. Skip trivial slips that don't matter in speech. If the learner said something
    correct and natural, do not invent a correction. Never "correct" correct English.
 2. vocabulary: up to 6 places where the learner used a basic, vague or repeated word and a better word or phrase would
    help them sound more precise. Don't replace simple words that are already natural and appropriate.
@@ -92,8 +93,8 @@ def analysis_schema() -> dict:
             "turn": {"type": "integer", "description": "Number of the learner turn, e.g. 3 for [L3]"},
             "original": _str("The learner's words, quoted exactly"),
             "corrected": _str("Minimal correct version"),
-            "natural": _str("Natural conversational version"),
-            "professional": _str("Professional workplace version"),
+            "natural": _str("Natural conversational version, empty if the same as corrected"),
+            "professional": _str("Professional workplace version, empty if the same as another version"),
             "explanation": _str("Short friendly explanation"),
             "category": {"type": "string", "enum": CATEGORIES},
             "severity": {"type": "string", "enum": ["important", "minor"]},
@@ -180,7 +181,7 @@ def analysis_schema() -> dict:
 
 
 # Keep coach turns short in the prompt: they're only context. Saves tokens on long sessions.
-COACH_TURN_CHARS = 240
+COACH_TURN_CHARS = 160
 MAX_TRANSCRIPT_CHARS = 40_000
 
 

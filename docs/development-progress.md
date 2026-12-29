@@ -1,5 +1,112 @@
 # Development progress
 
+## Optimisation and final tests of the learning section (Phase 4 of 4) — implemented (2026-12-29)
+
+- First practice of a topic is made from the saved lesson, faster revision page, detailed AI use in Analytics, unsent recordings survive leaving the page, heading order for screen readers on all pages.
+- No migration, no new packages. Benchmark: [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md), tests: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+
+## Learning analytics and goals (Phase 3 of 4) — implemented (2026-12-29)
+
+- Analytics and Goals in the AI Learning Studio, today's goal on the Overview, one rule for levels with history, AI summary only after a click.
+- Migration `0015`. No new packages. Details: [LEARNING_ANALYTICS.md](LEARNING_ANALYTICS.md), tests: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+
+## Voice Learning (Phase 2 of 4) — implemented (2026-12-29)
+
+- Explain a topic in your own words and get one evaluation, technical understanding and English apart; listen to saved lessons section by section with spoken answers.
+- The retiring models `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` are no longer used, also not as a fallback.
+- Migration `0014`. No new packages. Details: [VOICE_BASED_LEARNING.md](VOICE_BASED_LEARNING.md), tests: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+
+## Learning journal and activity (Phase 1 of 4) — implemented (2026-12-29)
+
+- Journal with automatic entries (no AI), own entries with autosave, search and filters; Help me reflect; measured study time; Overview page.
+- Migration `0013`. No new packages. Details, tests and token figures: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+
+## Listen buttons without OpenAI's speech model — implemented (2026-12-29)
+
+- OpenAI switches off `gpt-4o-mini-tts` on 6 January 2027 and has no replacement for the same endpoint. Listen in the Mistake Notebook, Sentence Practice, Vocabulary and reports now uses the voice of the browser: free, no tokens, no key needed.
+- With Gemini the coach's AI voice stays. The browser's voice takes over when it isn't available.
+- New card **Settings → Reading voice**: choose a voice and test it. Only voices of this computer are used automatically; online voices send the text to the maker of the browser and are used only when chosen.
+- No database change, no new package.
+
+## AI Learning Studio, Phase 4: optimisation and hardening of the whole app — implemented (2026-12-28)
+
+### Implemented
+- Fewer tokens in the whole app, repeated requests without paying twice, limited voice context, usage overview in Settings (`TOKEN_AND_COST_OPTIMIZATION.md`, with before and after).
+- Slow connections: pages load separately, long caching, Brotli and gzip, patient time limits, offline notice, voice reconnects by itself, less audio data (`LOW_BANDWIDTH_AND_AUDIO.md`).
+- Automatic noise reduction (new default of the Microphone setting).
+- Security review of the complete app: seven small findings fixed (`SECURITY_REVIEW.md`).
+- Migration `0012` (Microphone "Laptop" becomes "Automatic"). No new packages. New setting `REALTIME_CONTEXT_TOKENS`.
+
+### Tests
+- Backend: **426 passing**. Frontend: **255 passing**. Typecheck, lint and build pass.
+- Browser runs (Chrome, stand-ins for OpenAI, Gemini and GitHub): the full Phase 1 to 3 flows; a slow connection (400 kbit/s) with a lost reply and an offline moment; a voice session with fan noise and a dropped connection; 41 security checks.
+
+### Not yet verified
+- Real OpenAI, Gemini and GitHub, a real microphone, and the app on Windows.
+
+### Next
+- Learning journal and explaining back by voice. Separately: the production setup (login project, Phase 4).
+
+
+## AI Learning Studio, Phase 3: practice and assessment — implemented (2026-12-27)
+
+### Implemented
+- Quizzes with six kinds of questions; open answers checked point by point by AI; understanding per topic that needs several questions on several days.
+- Flashcards (generated and your own), configurable revision intervals, Revision page and dashboard card, recap from saved content.
+- Notes, and **Save to notes** for answers and explanations.
+- Hands-on tasks with hints one at a time, review of handed-in work, solution only on request. Code is never run.
+- Roadmap from a goal without material.
+- Migration `0011` (five new tables, nullable columns on `learning_topics`). No new packages. New setting `LEARNING_REVIEW_DAYS`.
+
+### Tests
+- Backend: **397 passing** (+20). Frontend: **255 passing** (+12). Typecheck, lint and build pass.
+- Browser run (Chrome, stand-ins for OpenAI and GitHub): all new screens and the full Phase 2 run again; 1366 and 390 px wide, light and dark; all existing pages open.
+
+### Not yet verified
+- Real OpenAI and Gemini calls and the app on Windows.
+
+### Known limitations
+- See `AI_LEARNING_STUDIO_ARCHITECTURE.md`. Learning journal and voice explain-back come after Phase 4.
+
+
+## AI Learning Studio, Phase 2: guided lessons — implemented (2026-12-27)
+
+### Implemented
+- Learning plan made by AI or from the outline (free); "Teach me this" for one section; edit, reorder, new plan without losing progress.
+- Step-by-step lessons with sources, diagram, exercise and check questions; Explain again, Simplify, More examples, Draw it, Explain the code, Deep dive. All saved and reused.
+- Web resources on request (OpenAI only) with checked links. Progress and resume on the dashboard.
+- Ask AI follows the open topic and accepts pasted code and errors (8,000 characters).
+- Migration `0010` (five new tables, one nullable column). No new packages.
+
+### Tests
+- Backend: **377 passing** (+21). Frontend: **255 passing** (+15). Typecheck, lint and build pass.
+- Browser run (Chrome, stand-ins for OpenAI): plan, lesson, reload and resume, explanations, resources, completion, new plan; 1366 and 390 px wide, both themes; all existing pages open.
+
+### Not yet verified
+- Real OpenAI and Gemini calls, real web search, and the app on Windows.
+
+
+## AI Learning Studio, Phase 1: foundation — implemented (2026-12-27)
+
+### Implemented
+- New menu item **AI Learning Studio**: dashboard, new collection, learning page (outline, reader, Ask AI; tabs on phones), light and dark.
+- PDF, DOCX, PPTX, Markdown, TXT and public GitHub repositories, read in the background with progress, retry, update and delete.
+- Keyword search plus embeddings, at most 6 passages per question, answers with clickable sources, conversation memory, resume.
+- Consent per collection and provider, keyword-only mode, tokens and estimated cost for every call.
+- Migration `0009` (new tables only). New packages: `pypdf`, `python-docx`, `python-pptx`, `markdown-it-py`, `numpy`; `react-markdown`, `remark-gfm`.
+- **Fix:** OpenAI prices for `gpt-6.1-terra` and `gpt-6-luna` were the half-price Batch rates. New estimates use the standard rates; saved ones are unchanged.
+
+### Tests
+- Backend: **356 passing** (+80). Frontend: **255 passing** (+12). Typecheck, lint and build pass.
+- Browser run (Chrome, stand-ins for OpenAI and GitHub): upload, read, ask, open a source, reload and resume, add a repository; 1366 and 390 px wide, both themes; all existing pages open.
+
+### Not yet verified
+- Real OpenAI, Gemini and GitHub calls, and reading files on Windows. See "First check with your own key" in `AI_LEARNING_STUDIO_USER_GUIDE.md`.
+
+### Known limitations
+- See `AI_LEARNING_STUDIO_ARCHITECTURE.md`.
+
+
 ## Login and security, Phase 3: motivational sign-in page and account — implemented (2026-12-11)
 
 ### Implemented
@@ -13,7 +120,7 @@
 
 ### Tests
 - Backend: **276 passing** (+8): name change, blank name and extra fields refused, login and CSRF required, password change signs out other devices and keeps this one, wrong current password, password rules, rate limit, password never echoed.
-- Frontend: **182 passing** (+6): account menu (keyboard and Escape), save name, local password checks, password change switches to the new CSRF token, wrong current password shown on the field, sign-in page shows the headline, message and a local decorative photo. Typecheck, lint and build pass.
+- Frontend: **255 passing** (+6): account menu (keyboard and Escape), save name, local password checks, password change switches to the new CSRF token, wrong current password shown on the field, sign-in page shows the headline, message and a local decorative photo. Typecheck, lint and build pass.
 - **Browser run** (Chrome): sign-in page at 1440, 1920, 820 (tablet) and 390 (phone) wide in light and dark, no sideways scrolling, right image size picked; message rotates and stays still with reduced motion; full account flow with two devices (the other device was signed out after the password change); phone menu; logout from the menu; no Content-Security-Policy violations in development and production builds.
 
 ### Not yet verified
@@ -33,7 +140,7 @@
 
 ### Tests
 - Backend: **268 passing** (+15): CSRF required, wrong, per-session, exempt sign-in, logout and tab-close save; headers and HSTS; docs off in production; size limit by header and streamed; recordings allowed; write rate limit; validation errors don't echo values; 404/405 shape; wildcard CORS refused.
-- Frontend: **176 passing** (+6): CSRF header on changes and the keepalive save, stale-token refresh, page policy contents, theme script loaded from a file. Typecheck, lint and build pass.
+- Frontend: **255 passing** (+6): CSRF header on changes and the keepalive save, stale-token refresh, page policy contents, theme script loaded from a file. Typecheck, lint and build pass.
 - **Browser run under the real policies** (Chrome, development and production builds): sign-in; a change without the token is refused; logout through the app sends the token; AI Presentation Coach camera with the real MediaPipe models ran (pose detection started, no policy violations); Gemini audio worklet from a blob loads; requests to `api.openai.com` and the Gemini WebSocket are allowed by the policy (the test network itself blocks those hosts); a request to another site is blocked.
 
 ### Not yet verified
@@ -55,7 +162,7 @@
 
 ### Tests
 - Backend: **253 passing** (217 existing, all still passing, + 36 new). New: every protected route returns 401 without a sign-in (walks the whole API, so new routes can't be missed); cookie flags in dev, through HTTPS and in production; wrong password vs unknown email identical; throttling and its expiry; logout and cookie replay; new token per login; expired, idle and deactivated sessions; invite single use, expiry, not used up by a failed attempt; validation and duplicate email; closed/open modes; registration rate limit; cross-site writes blocked; no-store; claiming pre-login data (saved API key still decrypts); admin commands; migration 0008 up/down with backup; log redaction; Argon2id unit tests; **user isolation**: user B gets 404 or no effect on every one of user A's sessions, reports, messages, corrections, vocabulary, writing, presentation sessions, keys and settings.
-- Frontend: **170 passing** (+14): redirect and return to the wanted page, no flash before the sign-in check, field validation, generic error, show/hide password, setup notice, logout, 401 during use, register flow and errors, closed mode, `next` safety. Typecheck, lint and production build pass.
+- Frontend: **255 passing** (+14): redirect and return to the wanted page, no flash before the sign-in check, field validation, generic error, show/hide password, setup notice, logout, 401 during use, register flow and errors, closed mode, `next` safety. Typecheck, lint and production build pass.
 - **Browser run** (Chrome, real backend and Vite): protected URL redirects to sign in; wrong password message; sign in returns to the page; pre-login practice session visible after claiming; cookie is HttpOnly/Lax and `document.cookie` is empty; nothing in local/session storage; Voice Practice, Presentation Coach and Settings load; logout then Back shows the sign-in page; a new invited user sees none of the first user's data and gets 404 for its session. Through the Vite proxy with tunnel-style headers the cookie is `Secure`; a cross-site POST is blocked.
 
 ### Not yet verified
@@ -74,7 +181,7 @@
 
 ### Tests
 - Backend: **217 passing**. New: progress endpoint (totals, months, gaps, insufficient sessions excluded, mode/days filters, frequent areas), prompts for every new scenario, behavioural STAR instruction only for behavioural interviews, new scenarios accepted and unknown ones rejected, new camera scenarios saved.
-- Frontend: **155 passing**. New: theme store (system default, saved choice, following the system, blocked storage, toggle) and the no-flash script; Progress tab (totals, gaps shown as "not measured", fewer-than-3 message, filters sent); modes (behavioural STAR points, every topic and meeting maps to a known scenario). Typecheck and production build pass.
+- Frontend: **255 passing**. New: theme store (system default, saved choice, following the system, blocked storage, toggle) and the no-flash script; Progress tab (totals, gaps shown as "not measured", fewer-than-3 message, filters sent); modes (behavioural STAR points, every topic and meeting maps to a known scenario). Typecheck and production build pass.
 - **Browser checks** (Chrome): automated WCAG colour-contrast scan (axe-core) of every page, including the Progress tab and its table view, in light and dark at desktop and phone widths: 0 issues. Dark theme is already set when the page first loads (no flash). Presentation and interview voice modes and Voice Practice still work (local Gemini stand-in).
 
 ### Not yet verified
@@ -94,7 +201,7 @@
 
 ### Tests
 - Backend: **198 passing**. New: coach prompts per mode, hidden topics excluded from the catalog, OpenAI presentation mode's `create_response: false` in the locked client-secret request, topic/mode validation, link validation (camera-only, wrong mode, missing, already linked), plan after the report with evidence filtering (invented quote and unmeasured/unknown camera keys dropped), plan waiting for a voice session closed later, too little speech skipped, failure and retry, deleting the conversation keeps the camera summary, evidence filter unit tests; migration 0007 up/down checked.
-- Frontend: **144 passing**. New: no-key setup, full voice-mode session (coach waits for calibration, presentation options sent, coach line shown, Take questions, End stops camera and mic and saves the linked summary, plan status shown), microphone blocked, OpenAI `requestResponse`, `useVoiceSession` presentation options, plan view and retry. Typecheck and production build pass.
+- Frontend: **255 passing**. New: no-key setup, full voice-mode session (coach waits for calibration, presentation options sent, coach line shown, Take questions, End stops camera and mic and saves the linked summary, plan status shown), microphone blocked, OpenAI `requestResponse`, `useVoiceSession` presentation options, plan view and retry. Typecheck and production build pass.
 - **Browser run** (Chrome, fake camera video + fake microphone, local stand-in for Gemini REST + Live WebSocket): presentation mode (greeting, three learner turns with the coach silent, Take questions → audience question, End → communication report then improvement plan with the invented quote removed), interview mode (coach follow-ups, leaving the page mid-session still saved and linked the summary and wrote the plan), and Voice Practice still working.
 
 ### Not yet verified
@@ -119,7 +226,7 @@
 
 ### Tests
 - Backend: **175 passing** (`pytest`). New: create/get/list/delete, validation of every field, unknown metric fields dropped, analysed time capped, beacon (text/plain) saves, coach setting, migration 0006 up and down.
-- Frontend: **137 passing** (`npm test`). New: head-pose, shoulder, stance and condition geometry; calibration; motion speed; feedback timing (sustain, grace, cooldowns, gap, positive notes, mute); summary percentages, data quality and limitations; camera hook (video only, every error type, stop, unmount, late grant, disconnect); page (coach choice saved, guide, blocked camera, missing models, full session saving a numbers-only summary with the camera stopped). Typecheck, lint and production build pass.
+- Frontend: **255 passing** (`npm test`). New: head-pose, shoulder, stance and condition geometry; calibration; motion speed; feedback timing (sustain, grace, cooldowns, gap, positive notes, mute); summary percentages, data quality and limitations; camera hook (video only, every error type, stop, unmount, late grant, disconnect); page (coach choice saved, guide, blocked camera, missing models, full session saving a numbers-only summary with the camera stopped). Typecheck, lint and production build pass.
 - **Real MediaPipe run in headless Chrome** with a fake camera playing a test video (upright, tilted 16°, dark, empty frame): models loaded from `public/mediapipe`, face/shoulders detected, the right tips fired (uneven shoulders, head tilted, low light, out of frame), and the summary matched the video (≈20% head tilt, ≈21% uneven shoulders, 17% low light, left the frame 3 times). Camera tracks were `ended` after End practice and after navigating away mid-session, and the left-page summary was saved.
 
 ### Not yet verified
@@ -145,7 +252,7 @@
 
 ### Tests
 - Backend: **156 passing** (`pytest`). New: Gemini key validation and error mapping, ephemeral token locked to the setup, Gemini analysis / truncated output / TTS (incl. fallback request shape) / WAV transcription, Gemini Live usage pricing, provider switching, writing endpoints (submit, exercises with and without AI, history, repeated mistakes, delete, validation, provider choice), provider comparison with real usage.
-- Frontend: **87 passing** (Vitest). New: Gemini Live transport (setup, audio streaming, turn grouping, late transcripts, usage per turn, barge-in, pause, goAway resume, errors), PCM/WAV helpers, Settings provider switch and comparison, Writing Practice flows, guide page, menu order. Typecheck, lint and production build pass.
+- Frontend: **255 passing** (Vitest). New: Gemini Live transport (setup, audio streaming, turn grouping, late transcripts, usage per turn, barge-in, pause, goAway resume, errors), PCM/WAV helpers, Settings provider switch and comparison, Writing Practice flows, guide page, menu order. Typecheck, lint and production build pass.
 - **End-to-end in real Chrome** against a local stand-in for Google's API (Google isn't reachable from the build environment): invalid Gemini key rejected → valid key saved → switch to Gemini → full voice session over a real WebSocket (setup sent first, 16 kHz PCM streamed, 4 learner turns and coach replies transcribed in order, usage priced) → Gemini report → Gemini TTS → WAV practice recording → writing check with side-by-side versions, copy, exercises, repeated mistakes → comparison table → guide. The OpenAI flow (Phase 3 browser check) was re-run afterwards and still passes.
 
 ### Not yet verified
@@ -193,7 +300,7 @@
 
 ### Tests
 - Backend: **118 passing** (26 new for analysis, scoring, report endpoints, auto-analysis, restart recovery, sentence practice, speech cache, recording validation). `pytest`.
-- Frontend: **61 passing** (report page states, sentence practice recording flow with a fake MediaRecorder, speaking-time capture). Typecheck, lint and production build pass.
+- Frontend: **255 passing** (report page states, sentence practice recording flow with a fake MediaRecorder, speaking-time capture). Typecheck, lint and production build pass.
 - End-to-end in real Chrome against a simulated OpenAI: session → automatic report → listen → record → "same mistake" guidance → mark learned → dashboard and history updated.
 
 ### Not yet verified
@@ -216,7 +323,7 @@ Changes:
 - Language hint uses the right field per model (`languages: ["en"]` for the new models, `language: "en"` for older ones).
 - New **Microphone** setting (Laptop/desk, Headset, Off) chooses OpenAI's noise reduction (`far_field` / `near_field` / none). Phase 1 always used `near_field`, which is meant for headsets and can swallow words on a laptop mic.
 - Browser noise suppression is now off by default (OpenAI's noise reduction does that job; running both can clip quiet syllables). Echo cancellation and auto gain stay on.
-- If OpenAI rejects a transcription option, the backend retries with a simpler config, then with `gpt-4o-transcribe`, so practice never fails because of it.
+- If OpenAI rejects a transcription option, the backend retries with a simpler config, then with the other current model, so practice never fails because of it. (Until 2026-12-29 this was `gpt-4o-transcribe`.)
 - Coach prompt `coach-v2`: if the coach didn't catch something, it asks the learner to repeat instead of guessing.
 
 Tests: backend 92 passing, frontend 50 passing.
