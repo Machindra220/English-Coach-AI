@@ -5,6 +5,7 @@
  * client secret (ek_...) minted by our backend; the coach instructions are
  * locked into that secret server-side.
  */
+import { isSlow } from "@/lib/connection";
 import { VoiceConnectError, type ConnectOptions, type Role, type VoiceEvent, type VoiceTransport } from "./types";
 
 type Listener = (event: VoiceEvent) => void;
@@ -74,7 +75,8 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
     const [track] = micStream.getAudioTracks();
     if (!track) throw new VoiceConnectError("mic_missing", "No microphone audio track is available.");
     this.micTrack = track;
-    pc.addTrack(track, micStream);
+    const sender = pc.addTrack(track, micStream);
+    const maxBitrate = isSlow() ? 20_000 : 32_000;
 
     const dc = pc.createDataChannel("oai-events");
     this.dc = dc;
@@ -89,12 +91,14 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
 
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
+    // What we ask the other side to send: speech needs no more than this.
+    const offerSdp = tuneOpus(offer.sdp ?? "", maxBitrate);
 
     let response: Response;
     try {
       response = await this.fetchImpl(connection.connect_url, {
         method: "POST",
-        body: offer.sdp,
+        body: offerSdp,
         headers: { Authorization: `Bearer ${connection.client_secret}`, "Content-Type": "application/sdp" },
         signal,
       });
@@ -108,7 +112,9 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
     }
     const answer = await response.text();
     if (this.closed) throw new VoiceConnectError("aborted", "Connection was cancelled.");
-    await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    // The answer decides how our own microphone audio is encoded.
+    await pc.setRemoteDescription({ type: "answer", sdp: tuneOpus(answer, maxBitrate) });
+    await prioritise(sender, maxBitrate);
 
     await withTimeout(opened, 15_000, () => new VoiceConnectError("connect_timeout", "Timed out connecting to the voice service."));
     if (this.closed) throw new VoiceConnectError("aborted", "Connection was cancelled.");
@@ -134,7 +140,7 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
     this.send({ type: "output_audio_buffer.clear" });
   }
 
-  disconnect() {
+  disconnect({ keepMic = false }: { keepMic?: boolean } = {}) {
     if (this.closed) return;
     this.closed = true;
     if (this.unstableTimer) clearTimeout(this.unstableTimer);
@@ -144,12 +150,12 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
       /* already closed */
     }
     if (this.pc) {
-      for (const sender of this.pc.getSenders()) sender.track?.stop();
+      if (!keepMic) for (const sender of this.pc.getSenders()) sender.track?.stop();
       this.pc.ontrack = null;
       this.pc.onconnectionstatechange = null;
       this.pc.close();
     }
-    this.micTrack?.stop();
+    if (!keepMic) this.micTrack?.stop();
     if (this.audioEl) {
       this.audioEl.pause?.();
       this.audioEl.srcObject = null;
@@ -200,6 +206,34 @@ export class OpenAIWebRTCTransport implements VoiceTransport {
     }
     if (ev.type === "response.created") this.responseActive = true;
     if (ev.type === "response.done") this.responseActive = false;
+  }
+}
+
+/**
+ * Adds two Opus settings to a session description: a bitrate cap that is plenty for speech, and error correction,
+ * which rebuilds lost packets from the next one. Other lines stay as they are.
+ */
+export function tuneOpus(sdp: string, maxBitrate: number): string {
+  const type = /^a=rtpmap:(\d+) opus\/48000/im.exec(sdp)?.[1];
+  if (!type) return sdp;
+  const wanted = `maxaveragebitrate=${maxBitrate};useinbandfec=1`;
+  const line = new RegExp(`^(a=fmtp:${type} )(.*?)(\\r?)$`, "m");
+  if (!line.test(sdp)) return sdp.replace(new RegExp(`^(a=rtpmap:${type} .*?)(\\r?\\n|$)`, "m"), `$1\r\na=fmtp:${type} ${wanted}$2`);
+  return sdp.replace(line, (_all, start: string, params: string, end: string) => {
+    const others = params.split(";").filter((p) => p.trim() && !/^\s*(maxaveragebitrate|useinbandfec)=/.test(p));
+    return `${start}${[...others, wanted].join(";")}${end}`;
+  });
+}
+
+/** Voice goes before everything else this page sends. Not supported everywhere, and never essential. */
+async function prioritise(sender: RTCRtpSender | undefined, maxBitrate: number) {
+  try {
+    const params = sender?.getParameters?.();
+    if (!sender || !params?.encodings?.length) return;
+    Object.assign(params.encodings[0], { maxBitrate, priority: "high", networkPriority: "high" });
+    await sender.setParameters(params);
+  } catch {
+    /* keep the browser's defaults */
   }
 }
 

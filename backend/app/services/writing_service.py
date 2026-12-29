@@ -3,6 +3,7 @@
 import json
 import logging
 from collections import defaultdict
+from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,8 @@ from app.analysis.prompts import CATEGORY_LABELS
 from app.analysis.writing_prompts import CHECK_SCHEMA, CHECK_SYSTEM, WRITING_SYSTEM, writing_schema, writing_user_prompt
 from app.core.crypto import SecretBox
 from app.core.errors import NotFoundError
+from app.core.single_flight import one_at_a_time
+from app.core.time import utcnow
 from app.models import WritingExerciseAttempt, WritingSubmission
 from app.repositories.users import UserRepository
 from app.schemas.writing import (
@@ -31,6 +34,8 @@ from app.services.provider_service import ProviderService
 
 log = logging.getLogger("app.writing")
 
+REPEAT_WINDOW = timedelta(minutes=15)
+
 LABELS = {**CATEGORY_LABELS, "spelling": "Spelling", "punctuation": "Punctuation", "tone": "Tone / politeness"}
 
 
@@ -46,6 +51,30 @@ class WritingService:
             raise NotFoundError("Settings not found.")
         provider_id = settings.preferred_provider
         model = settings.analysis_model
+        # The same text sent again (double click, or a retry after the connection dropped) is answered from what is saved.
+        async with one_at_a_time("writing", user_id):
+            saved = await self._just_checked(user_id, data)
+            if saved is not None:
+                return await self.get(user_id, saved)
+            return await self._check(user_id, data, provider_id, model)
+
+    async def _just_checked(self, user_id: int, data: WritingIn) -> int | None:
+        return (
+            await self.db.execute(
+                select(WritingSubmission.id)
+                .where(
+                    WritingSubmission.user_id == user_id,
+                    WritingSubmission.kind == data.kind,
+                    WritingSubmission.original_text == data.text,
+                    func.coalesce(WritingSubmission.context, "") == (data.context or "").strip(),
+                    WritingSubmission.created_at >= utcnow() - REPEAT_WINDOW,
+                )
+                .order_by(WritingSubmission.id.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+
+    async def _check(self, user_id: int, data: WritingIn, provider_id: str, model: str) -> WritingOut:
         api_key = await self.providers.get_api_key(user_id, provider_id)
         result = await self.registry.text(provider_id).generate_json(
             api_key,
@@ -55,8 +84,10 @@ class WritingService:
             schema_name="writing_feedback",
             schema=writing_schema(),
             max_output_tokens=6000,
+            context="checking your writing",
         )
         out = result.data
+        natural = str(out.get("natural") or out.get("corrected") or data.text)
         changes = [
             c
             for c in out.get("changes", [])
@@ -71,8 +102,8 @@ class WritingService:
             context=(data.context or "").strip() or None,
             original_text=data.text,
             corrected_text=str(out.get("corrected") or data.text),
-            natural_text=str(out.get("natural") or out.get("corrected") or data.text),
-            professional_text=str(out.get("professional") or out.get("corrected") or data.text),
+            natural_text=natural,
+            professional_text=str(out.get("professional") or natural),
             summary=str(out.get("summary") or ""),
             changes_json=json.dumps(changes),
             vocabulary_json=json.dumps(out.get("vocabulary", [])[:10]),
@@ -81,7 +112,8 @@ class WritingService:
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
             estimated_cost_usd=estimate_text_cost(
-                model, input_tokens=result.input_tokens, cached_input_tokens=result.cached_input_tokens, output_tokens=result.output_tokens
+                model, input_tokens=result.input_tokens, cached_input_tokens=result.cached_input_tokens, output_tokens=result.output_tokens,
+                cache_write_tokens=result.cache_write_tokens,
             ),
         )
         self.db.add(sub)
@@ -147,6 +179,8 @@ class WritingService:
             is_correct, feedback, suggestion = True, "Exactly right. Well done!", None
         elif normalize(answer) == normalize(ex["sentence"]):
             is_correct, feedback, suggestion = False, "That's the original sentence unchanged. Find the mistake and rewrite it.", None
+        elif (before := await self._same_answer(sub.id, index, answer)) is not None:
+            is_correct, feedback, suggestion = before.is_correct, before.feedback, before.suggestion
         else:
             api_key = await self.providers.get_api_key(user_id, sub.provider)
             info = self.registry.get(sub.provider).info
@@ -159,7 +193,9 @@ class WritingService:
                 ),
                 schema_name="exercise_check",
                 schema=CHECK_SCHEMA,
-                max_output_tokens=400,
+                max_output_tokens=600,
+                context="checking your answer",
+                effort="none",
             )
             is_correct = bool(result.data.get("is_correct"))
             feedback = str(result.data.get("feedback") or "").strip()[:600] or ("Correct!" if is_correct else "Not quite. Compare with the model answer.")
@@ -172,6 +208,12 @@ class WritingService:
         return ExerciseResultOut(
             is_correct=is_correct, feedback=feedback, suggestion=suggestion, model_answer=ex["model_answer"], exercise=out.exercises[index]
         )
+
+    async def _same_answer(self, submission_id: int, index: int, answer: str) -> WritingExerciseAttempt | None:
+        rows = await self.db.execute(
+            select(WritingExerciseAttempt).where(WritingExerciseAttempt.submission_id == submission_id, WritingExerciseAttempt.exercise_index == index)
+        )
+        return next((a for a in rows.scalars() if normalize(a.answer) == normalize(answer)), None)
 
     async def _get(self, user_id: int, submission_id: int) -> WritingSubmission:
         sub = (

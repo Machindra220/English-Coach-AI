@@ -2,7 +2,7 @@
 
 from app.analysis.prompts import CATEGORIES
 
-WRITING_PROMPT_VERSION = "writing-v1"
+WRITING_PROMPT_VERSION = "writing-v2"
 
 KINDS = {
     "sentence": "a single sentence",
@@ -23,6 +23,7 @@ The learner gives you a piece of their own writing. Your job:
 6. Write exactly 3 short rewriting exercises based on the learner's real mistakes: each has an instruction, a sentence to fix
    that uses the same mistake pattern (not copied from the text), and a model answer.
 7. A 1–2 sentence summary: what was good and the most important thing to work on.
+If "natural" would be the same as "corrected", or "professional" the same as "natural", leave it empty instead of repeating the text.
 Keep the learner's meaning. Never invent facts, names or dates. Do not add content the learner didn't intend.
 If the text has no mistakes, say so and keep "changes" empty or limited to style improvements."""
 

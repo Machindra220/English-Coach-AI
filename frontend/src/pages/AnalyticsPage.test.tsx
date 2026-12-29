@@ -24,7 +24,7 @@ describe("AnalyticsPage", () => {
     expect(screen.getByText("Improving")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /practise these/i })).toHaveAttribute("href", "/mistakes?category=preposition");
     // The score chart can be read as a table.
-    await userEvent.click(screen.getByRole("button", { name: /show as table/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /show as table/i }, { timeout: 10_000 }));
     expect(screen.getAllByRole("row").length).toBeGreaterThan(4);
   });
 

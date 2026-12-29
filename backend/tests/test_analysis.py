@@ -1,3 +1,4 @@
+import hashlib
 import json
 import time
 
@@ -205,7 +206,7 @@ def test_session_end_creates_report_automatically(configured_client, openai_mock
     content = report["content"]
     assert content["next_topic"]["title"] == "Professional Meetings"
     assert len(content["repeated_mistakes"]) == 1  # count<2 dropped
-    assert report["estimated_cost_usd"] == pytest.approx((2000 * 0.5 + 1500 * 2.5) / 1e6)
+    assert report["estimated_cost_usd"] == pytest.approx((2000 * 1.0 + 1500 * 5.0) / 1e6)
 
     history = configured_client.get("/api/sessions").json()["items"][0]
     assert history["report_status"] == "completed" and history["overall_score"] is not None
@@ -346,18 +347,19 @@ def test_practice_list(configured_client, practice_items):
     assert item["session_topic"] == "Office Communication" and item["category_label"]
 
 
-def test_speech_is_generated_once_then_cached(configured_client, practice_items, openai_mock, tmp_path, monkeypatch):
+def test_openai_has_no_speech_model_and_older_audio_still_plays(configured_client, practice_items, openai_mock, tmp_path, monkeypatch):
     import app.services.practice_service as ps
 
-    monkeypatch.setattr(ps, "TTS_CACHE_DIR", tmp_path / "tts")
-    route = openai_mock.post("/audio/speech").mock(return_value=Response(200, content=b"ID3fake-mp3"))
-    item_id = practice_items["items"][0]["id"]
-    r = configured_client.get(f"/api/practice/items/{item_id}/speech?variant=natural")
-    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg" and r.content == b"ID3fake-mp3"
-    sent = json.loads(route.calls[0].request.content)
-    assert sent["model"] == "gpt-4o-mini-tts" and sent["voice"] == "marin" and "instructions" in sent
-    configured_client.get(f"/api/practice/items/{item_id}/speech?variant=natural")
-    assert route.call_count == 1
+    monkeypatch.setattr(ps, "TTS_CACHE_DIR", tmp_path)
+    item = practice_items["items"][0]
+    url = f"/api/practice/items/{item['id']}/speech?variant=natural"
+    calls = openai_mock.calls.call_count
+    r = configured_client.get(url)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_speech_model"
+    assert openai_mock.calls.call_count == calls  # nothing was sent
+    key = hashlib.sha256(f"openai|marin|{ps.TTS_INSTRUCTIONS}|{item['natural']}".encode()).hexdigest()
+    (tmp_path / f"{key}.mp3").write_bytes(b"ID3old")
+    assert configured_client.get(url).content == b"ID3old"
 
 
 def _attempt(client, item_id, audio=b"x" * 2000, content_type="audio/webm", variant="corrected"):

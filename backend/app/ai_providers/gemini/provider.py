@@ -78,6 +78,7 @@ GEMINI_INFO = ProviderInfo(
     default_analysis_model="gemini-3.5-flash-lite",
     feedback_model="gemini-2.5-flash-lite",
     speech_model="gemini-3.8-flash-lite-tts",
+    embedding_model="gemini-embedding-001",
 )
 
 
@@ -162,7 +163,8 @@ def build_live_setup(config: RealtimeSessionConfig) -> dict:
         },
         # A Live connection lasts about 10 minutes and audio context about 15. Compression keeps long
         # practice sessions going, and resumption lets the browser reconnect when Google asks it to.
-        "contextWindowCompression": {"slidingWindow": {}},
+        # Google charges the whole context again on every turn, so a small window also keeps the price of a turn flat.
+        "contextWindowCompression": {"triggerTokens": config.context_tokens, "slidingWindow": {"targetTokens": config.context_tokens // 2}},
         "sessionResumption": {},
     }
 

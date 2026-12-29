@@ -14,7 +14,9 @@ import type {
   PresentationSessionList,
   PresentationProgress,
   PresentationMode,
-  PresentationVoiceOptions,
+  ReconnectParams,
+  RealtimeConnection,
+  AppUsage,
   Writing,
   WritingKind,
   WritingList,
@@ -62,8 +64,12 @@ export const api = {
   testKey: (provider: string) => request<ProviderStatus>(`/providers/${provider}/test`, { method: "POST" }),
   deleteKey: (provider: string) => request<ProviderStatus>(`/providers/${provider}/key`, { method: "DELETE" }),
 
-  startSession: (data: { topic_key: string; level: LevelKey; duration_min: number; presentation?: PresentationVoiceOptions }) =>
+  startSession: (data: { topic_key: string; level: LevelKey; duration_min: number } & ReconnectParams) =>
     request<SessionStart>("/sessions", { method: "POST", body: json(data) }),
+  /** A new voice connection for a running session, after the old one was lost. */
+  reconnectSession: (sessionId: number, data: ReconnectParams) =>
+    request<RealtimeConnection>(`/sessions/${sessionId}/reconnect`, { method: "POST", body: json(data) }),
+  usage: (days = 30) => request<AppUsage>(`/usage${qs({ days })}`),
   addMessages: (sessionId: number, messages: MessageIn[]) =>
     request<{ saved: number }>(`/sessions/${sessionId}/messages`, { method: "POST", body: json({ messages }) }),
   addUsage: (sessionId: number, usage: UsageIn) =>

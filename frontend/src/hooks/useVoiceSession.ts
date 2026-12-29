@@ -11,9 +11,10 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "rea
 import { api as defaultApi, type Api } from "@/services/api/endpoints";
 import { ApiError } from "@/services/api/client";
 import { createTransport as defaultCreateTransport } from "@/services/voice/createTransport";
+import { audioConstraints, browserReducesNoise, microphoneKind } from "@/lib/microphone";
 import { TranscriptSync } from "@/services/voice/transcriptSync";
 import { VoiceConnectError, type Role, type VoiceEvent, type VoiceTransport } from "@/services/voice/types";
-import type { EndReason, LevelKey, PresentationVoiceOptions, SessionDetail, SessionSummary } from "@/types/api";
+import type { EndReason, LevelKey, PresentationVoiceOptions, ReconnectParams, SessionDetail, SessionSummary, UserSettings } from "@/types/api";
 
 export type VoiceStatus = "idle" | "requesting_mic" | "connecting" | "live" | "ending" | "ended" | "error";
 export type Activity = "listening" | "user_speaking" | "thinking" | "assistant_speaking";
@@ -38,6 +39,8 @@ export interface VoiceSessionState {
   muted: boolean;
   paused: boolean;
   unstable: boolean;
+  /** The voice connection was lost and a new one is being made. The microphone and the transcript are kept. */
+  reconnecting: boolean;
   session: SessionSummary | null;
   entries: TranscriptEntry[];
   elapsedSeconds: number;
@@ -52,15 +55,14 @@ export interface StartParams {
   duration_min: number;
   /** AI Presentation Coach voice modes (interview, presentation, meeting). */
   presentation?: PresentationVoiceOptions;
-  /**
-   * Browser-side noise suppression. Off by default because OpenAI applies its own noise
-   * reduction tuned to the microphone type; doing both can clip quiet or accented syllables.
-   */
-  browserNoiseSuppression?: boolean;
+  /** Live tutor of the AI Learning Studio. */
+  learning?: { voice_session_id: number };
+  /** Microphone setting and voice provider, which together decide where noise is reduced (see lib/microphone). */
+  noise?: { setting: UserSettings["mic_type"]; provider: string };
 }
 
 export interface VoiceSessionDeps {
-  api: Pick<Api, "startSession" | "endSession" | "endSessionBeacon" | "addMessages" | "addMessagesBeacon" | "addUsage" | "heartbeat">;
+  api: Pick<Api, "startSession" | "reconnectSession" | "endSession" | "endSessionBeacon" | "addMessages" | "addMessagesBeacon" | "addUsage" | "heartbeat">;
   createTransport: (transport: string) => VoiceTransport;
   getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -70,6 +72,8 @@ export interface VoiceSessionDeps {
 export const ACTIVE_SESSION_KEY = "english-coach.active-session";
 const HEARTBEAT_MS = 60_000;
 const FLUSH_MS = 5_000;
+/** Waits before each attempt to replace a lost connection: about a minute in total, with the time the attempts take. */
+const RECONNECT_DELAYS_MS = [0, 2_000, 5_000, 10_000, 20_000];
 
 const initialState: VoiceSessionState = {
   status: "idle",
@@ -77,6 +81,7 @@ const initialState: VoiceSessionState = {
   muted: false,
   paused: false,
   unstable: false,
+  reconnecting: false,
   session: null,
   entries: [],
   elapsedSeconds: 0,
@@ -93,6 +98,7 @@ type Action =
   | { type: "muted"; muted: boolean }
   | { type: "paused"; paused: boolean }
   | { type: "unstable"; unstable: boolean }
+  | { type: "reconnecting"; reconnecting: boolean }
   | { type: "tick" }
   | { type: "upsert"; entry: Omit<TranscriptEntry, "text"> & { text?: string; delta?: string } }
   | { type: "error"; error: VoiceError }
@@ -115,8 +121,10 @@ function reducer(state: VoiceSessionState, action: Action): VoiceSessionState {
       return { ...state, paused: action.paused, activity: action.paused ? "listening" : state.activity };
     case "unstable":
       return { ...state, unstable: action.unstable };
+    case "reconnecting":
+      return { ...state, reconnecting: action.reconnecting, unstable: action.reconnecting, activity: "listening" };
     case "tick":
-      return state.status === "live" && !state.paused ? { ...state, elapsedSeconds: state.elapsedSeconds + 1 } : state;
+      return state.status === "live" && !state.paused && !state.reconnecting ? { ...state, elapsedSeconds: state.elapsedSeconds + 1 } : state;
     case "upsert": {
       const { entry } = action;
       const idx = state.entries.findIndex((e) => e.itemId === entry.itemId);
@@ -147,6 +155,7 @@ function reducer(state: VoiceSessionState, action: Action): VoiceSessionState {
         result: action.result,
         error: action.error ?? state.error,
         unstable: false,
+        reconnecting: false,
         paused: false,
         activity: "listening",
       };
@@ -203,6 +212,12 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
   const speechRef = useRef({ start: new Map<string, number>(), duration: new Map<string, number>() });
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const reconnectingRef = useRef(false);
+  /** How often this session's connection was replaced. */
+  const connectionsRef = useRef(0);
+  const paramsRef = useRef<ReconnectParams>({});
+  const reconnectRef = useRef<() => Promise<void>>(async () => {});
+  const handleEventRef = useRef<(ev: VoiceEvent) => void>(() => {});
 
   const sequenceFor = (itemId: string) => {
     const s = seqRef.current;
@@ -324,10 +339,7 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
           break;
         case "disconnected":
           if (stateRef.current.status === "live" && !endingRef.current) {
-            void end("connection_lost", {
-              code: "connection_lost",
-              message: "The voice connection was lost. Everything said so far has been saved.",
-            });
+            void reconnectRef.current();
           }
           break;
         case "error":
@@ -344,14 +356,81 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
     [end],
   );
 
+  /** Replaces a lost voice connection, a few times, before giving up. Everything said so far stays. */
+  const reconnect = useCallback(async () => {
+    const stream = micRef.current;
+    const sessionId = sessionIdRef.current;
+    if (stateRef.current.status !== "live" || reconnectingRef.current || !stream || sessionId === null) return;
+    reconnectingRef.current = true;
+    dispatch({ type: "reconnecting", reconnecting: true });
+    const deps = depsRef.current;
+    // Ended by the learner, or already another session.
+    const over = () => endingRef.current || sessionIdRef.current !== sessionId;
+    unsubscribeRef.current?.();
+    unsubscribeRef.current = null;
+    transportRef.current?.disconnect({ keepMic: true });
+    transportRef.current = null;
+    try {
+      for (const delay of RECONNECT_DELAYS_MS) {
+        await new Promise((r) => setTimeout(r, delay));
+        if (over()) return;
+        try {
+          await syncRef.current?.flush(); // the coach continues from what is saved
+          const connection = await deps.api.reconnectSession(sessionId, paramsRef.current);
+          if (over()) return;
+          const transport = deps.createTransport(connection.transport);
+          transportRef.current = transport;
+          unsubscribeRef.current = transport.subscribe(handleEventRef.current);
+          abortRef.current = new AbortController();
+          connectionsRef.current += 1;
+          await transport.connect({
+            connection,
+            micStream: stream,
+            audioElement: audioRef.current!,
+            signal: abortRef.current.signal,
+            resumed: connectionsRef.current,
+          });
+          if (over()) return;
+          const { muted, paused } = stateRef.current;
+          transport.setMicEnabled(!muted && !paused);
+          if (paused) transport.interruptAssistant();
+          reconnectingRef.current = false;
+          dispatch({ type: "reconnecting", reconnecting: false });
+          dispatch({ type: "notice", notice: null }); // "temporarily unavailable" is no longer true
+          return;
+        } catch (err) {
+          if (over()) return;
+          unsubscribeRef.current?.();
+          unsubscribeRef.current = null;
+          transportRef.current?.disconnect({ keepMic: true });
+          transportRef.current = null;
+          // The backend gave a clear no (session over, key problem): trying again won't help.
+          if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) break;
+        }
+      }
+      await end("connection_lost", {
+        code: "connection_lost",
+        message: "The voice connection was lost and couldn't be restored. Everything said so far has been saved.",
+      });
+    } finally {
+      if (!over()) reconnectingRef.current = false;
+    }
+  }, [end]);
+  useLayoutEffect(() => {
+    reconnectRef.current = reconnect;
+    handleEventRef.current = handleEvent;
+  });
+
   const start = useCallback(
-    async ({ browserNoiseSuppression = false, ...params }: StartParams) => {
+    async ({ noise, ...params }: StartParams) => {
       const current = stateRef.current.status;
       if (current !== "idle" && current !== "ended" && current !== "error") return;
       const deps = depsRef.current;
       endingRef.current = false;
       seqRef.current = { next: 1, byItem: new Map() };
       speechRef.current = { start: new Map(), duration: new Map() };
+      connectionsRef.current = 0;
+      reconnectingRef.current = false;
       dispatch({ type: "reset" });
       dispatch({ type: "notice", notice: null });
       dispatch({ type: "status", status: "requesting_mic" });
@@ -369,7 +448,7 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
 
       let stream: MediaStream;
       try {
-        stream = await deps.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: browserNoiseSuppression, autoGainControl: true, channelCount: 1 } });
+        stream = await deps.getUserMedia({ audio: audioConstraints(noise ? browserReducesNoise(noise.setting, noise.provider) : false) });
       } catch (err) {
         dispatch({ type: "error", error: micErrorFromException(err) });
         return;
@@ -379,7 +458,9 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
 
       let started;
       try {
-        started = await deps.api.startSession(params);
+        const microphone = microphoneKind(stream);
+        paramsRef.current = { ...(params.presentation && { presentation: params.presentation }), ...(params.learning && { learning: params.learning }), ...(microphone && { microphone }) };
+        started = await deps.api.startSession({ ...params, ...(microphone && { microphone }) });
       } catch (err) {
         releaseMedia();
         const e = err instanceof ApiError ? err : null;
@@ -448,7 +529,7 @@ export function useVoiceSession(overrides?: Partial<VoiceSessionDeps>) {
 
   /** Ask the coach to speak now (Presentation Coach "Take questions"). */
   const requestResponse = useCallback((cue: string) => {
-    if (stateRef.current.status !== "live" || stateRef.current.paused) return;
+    if (stateRef.current.status !== "live" || stateRef.current.paused || stateRef.current.reconnecting) return;
     transportRef.current?.requestResponse?.(cue);
   }, []);
 

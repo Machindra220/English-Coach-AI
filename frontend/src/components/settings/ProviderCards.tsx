@@ -28,7 +28,7 @@ export function ProviderChoiceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>AI provider</CardTitle>
+        <CardTitle as="h2">AI provider</CardTitle>
         <CardDescription>
           Used for new voice sessions and writing practice. Past sessions keep the provider they were recorded with, so their
           reports and sentence practice still work.
@@ -94,7 +94,7 @@ export function ComparisonCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Compare providers</CardTitle>
+        <CardTitle as="h2">Compare providers</CardTitle>
         <CardDescription>What each provider offers, and how you've used it so far. Your numbers come from your own sessions.</CardDescription>
       </CardHeader>
       <CardContent>

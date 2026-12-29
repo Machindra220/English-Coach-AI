@@ -5,9 +5,12 @@ The rest of the application depends only on these types. Adding a provider
 registering the implementation in `registry.py`.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 
 
 class ProviderError(Exception):
@@ -21,6 +24,8 @@ class ProviderError(Exception):
         self.message = message
         self.provider = provider
         self.detail = detail
+        # Tokens the provider reported for a call that failed after it ran (e.g. a cut-off answer).
+        self.usage: StructuredResult | None = None
 
 
 class InvalidApiKey(ProviderError):
@@ -83,7 +88,12 @@ class ProviderInfo:
     analysis_models: list[ModelOption] = field(default_factory=list)
     default_analysis_model: str = ""
     feedback_model: str = ""
+    # Text-to-speech. Empty: the provider has none and the browser reads aloud.
     speech_model: str = ""
+    # AI Learning Studio: model that turns text into search vectors.
+    embedding_model: str = ""
+    # AI Learning Studio: whether search_web works and its results may be saved in this app.
+    web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -99,6 +109,8 @@ class RealtimeSessionConfig:
     # "near_field" (headset), "far_field" (laptop/desk mic) or None (off).
     noise_reduction: str | None = "far_field"
     ttl_seconds: int = 600
+    # The older half of the conversation is dropped once it is longer than this.
+    context_tokens: int = 12_000
     safety_identifier: str | None = None
     # False = the coach doesn't reply automatically when the learner pauses (presentation mode);
     # the browser asks for a reply explicitly. Providers without this control ignore it.
@@ -151,6 +163,47 @@ class StructuredResult:
     input_tokens: int = 0
     cached_input_tokens: int = 0
     output_tokens: int = 0
+    # Part of input_tokens that was stored in the provider's prompt cache (OpenAI charges 25% extra for it).
+    cache_write_tokens: int = 0
+    web_searches: int = 0
+    # Addresses the provider's web search really returned or opened (search_web only).
+    web_urls: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class EmbeddingResult:
+    vectors: list[list[float]]
+    model: str
+    # None when the provider doesn't report usage.
+    input_tokens: int | None = None
+
+
+Effort = Literal["none", "low"]
+
+
+@dataclass(frozen=True)
+class Transcription:
+    """Spoken words as text, with whatever the provider reported about the size of the work. None: not reported."""
+
+    text: str
+    model: str
+    seconds: float | None = None
+    audio_tokens: int | None = None
+    # Text tokens only; audio tokens are kept apart because they have another price.
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class SpokenText:
+    audio: bytes
+    media_type: str
+    model: str
+    # What the voice really said, if the provider tells. None: a speech model that only reads.
+    transcript: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    audio_tokens: int | None = None
 
 
 class TextAIProvider(ABC):
@@ -168,17 +221,38 @@ class TextAIProvider(ABC):
         schema_name: str,
         schema: dict,
         max_output_tokens: int = 8000,
+        context: str = "analysing the session",
+        effort: Effort = "low",
     ) -> StructuredResult:
-        """Return JSON matching `schema` (strict structured output)."""
+        """Return JSON matching `schema` (strict structured output).
+
+        `context` is used in error messages. `effort` "none" is for small, simple jobs: no reasoning tokens
+        are paid for. A call that is answered too slowly is never sent again: the first one may still be billed."""
+
+    async def embed(self, api_key: str, *, model: str, texts: list[str], dimensions: int, purpose: str = "document") -> EmbeddingResult:
+        """Search vectors for `texts`, in order. purpose: "document" (being indexed) or "query"."""
+        raise NotImplementedError
+
+    async def search_web(
+        self, api_key: str, *, model: str, system: str, user: str, schema_name: str, schema: dict, max_output_tokens: int = 4000, context: str = "searching the web"
+    ) -> StructuredResult:
+        """Like generate_json, but the model may search the web (at most a few times). Never sent twice."""
+        raise NotImplementedError
 
     @abstractmethod
     async def transcribe(
-        self, api_key: str, *, audio: bytes, filename: str, content_type: str, model: str, language: str = "en", prompt: str | None = None
-    ) -> str: ...
+        self, api_key: str, *, audio: bytes, filename: str, content_type: str, model: str, language: str = "en", prompt: str | None = None,
+        keywords: tuple[str, ...] = (), max_output_tokens: int = 400,
+    ) -> Transcription:
+        """`keywords`: names and terms that may be spoken. `max_output_tokens`: room for the text, where the provider needs a limit."""
 
     # MIME type of the audio synthesize_speech returns.
     speech_media_type: str = "audio/mpeg"
 
-    @abstractmethod
     async def synthesize_speech(self, api_key: str, *, text: str, voice: str, instructions: str | None = None) -> bytes:
-        """Return audio (of `speech_media_type`) for `text`."""
+        """Return audio (of `speech_media_type`) for `text`. Only for providers with a speech_model."""
+        raise NotImplementedError
+
+    async def read_aloud(self, api_key: str, *, text: str, voice: str, instructions: str) -> SpokenText:
+        """Natural voice for a longer text, such as a section of a lesson."""
+        raise NotImplementedError

@@ -39,6 +39,8 @@ export interface ConnectOptions {
   micStream: MediaStream;
   audioElement: HTMLAudioElement;
   signal?: AbortSignal;
+  /** Set when a lost connection is replaced: how many times so far. The coach then continues instead of greeting. */
+  resumed?: number;
 }
 
 export interface VoiceTransport {
@@ -52,8 +54,8 @@ export interface VoiceTransport {
    * "Take questions" after the learner finishes presenting). Optional for transports.
    */
   requestResponse?(cue: string): void;
-  /** Close everything. Safe to call more than once. */
-  disconnect(): void;
+  /** Close everything. Safe to call more than once. keepMic: the microphone is used again by the next connection. */
+  disconnect(options?: { keepMic?: boolean }): void;
   subscribe(listener: (event: VoiceEvent) => void): () => void;
 }
 

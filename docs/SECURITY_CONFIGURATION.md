@@ -18,6 +18,7 @@ How the security settings work and how to configure them for local use and produ
 | `MAX_REQUEST_BYTES` | 1000000 | same | Larger JSON bodies get 413 |
 | `MAX_PRACTICE_AUDIO_BYTES` | 5000000 | same | Practice recordings |
 | `WRITE_LIMIT_PER_MINUTE` | 120 | same | Changes per minute per address |
+| `REALTIME_CONTEXT_TOKENS` | 12000 | same | How much of a voice conversation the coach keeps in mind (cost) |
 | `DATABASE_URL` | SQLite in `backend/data/` | SQLite on the server's disk | Credentials (if you ever use a database server) go here, never in code |
 | `LOG_LEVEL` | `INFO` | `INFO` | Logs are JSON with secrets redacted |
 
@@ -91,6 +92,10 @@ Other page headers: `Permissions-Policy: camera=(self), microphone=(self), displ
 
 WebRTC audio, the microphone and the camera are not controlled by the Content-Security-Policy. The browser asks the user for permission, and `Permissions-Policy` allows this site only.
 
+## Network address behind a proxy
+
+Limits per address use the last address in `X-Forwarded-For` that isn't this computer. The Vite proxy and Caddy add the visitor's address themselves, so a made-up header has no effect. If you use another proxy, make sure it does the same. The backend itself must stay on `127.0.0.1`.
+
 ## Secrets in production
 
 - Create `backend/.env` on the server with a **new** `MASTER_KEY` (`python -m scripts.init_env`), readable only by the app's user (`chmod 600`).
@@ -109,7 +114,7 @@ Security events are logged as JSON lines: `account created`, `login succeeded`, 
 - [ ] `REGISTRATION_MODE=invite` or `closed`
 - [ ] HTTPS through Caddy; only ports 80/443 open; backend on `127.0.0.1:8000`
 - [ ] Caddy sends the page security headers from `frontend/securityHeaders.ts`
-- [ ] Frontend built with `npm ci && npm run build` (not the dev server)
+- [ ] Frontend built with `npm ci && npm run build` (not the dev server). Caddy can send the prepared Brotli files: `file_server { precompressed br gzip }`, with `Cache-Control: public, max-age=31536000, immutable` for `/assets/*` only
 - [ ] Backups of `backend/data/` and `backend/.env`
 - [ ] `pip-audit` and `npm audit` clean
 

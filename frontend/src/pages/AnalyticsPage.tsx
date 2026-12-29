@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { BookA, CheckCircle2, Flame, MessagesSquare, Mic, Presentation, Timer } from "lucide-react";
-import { ScoreTrendChart } from "@/components/charts/ScoreTrendChart";
-import { WeeklyPracticeChart } from "@/components/charts/WeeklyPracticeChart";
+import { ScoreTrendChart, WeeklyPracticeChart } from "@/components/charts/LazyCharts";
 import { PageContainer, PageHeader } from "@/components/PageHeader";
 import { MistakeList } from "@/components/progress/MistakeList";
 import { Recommendations } from "@/components/progress/Recommendations";

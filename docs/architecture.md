@@ -44,7 +44,7 @@ Frontend state machine (`hooks/useVoiceSession.ts`):
 
 - Microphone permission is requested **before** a backend session is created, so a denied mic never creates a session or mints a key.
 - Every exit path (End, time limit, error, connection lost, cancel while connecting, leaving the page, closing the tab) stops the mic tracks, closes the data channel and peer connection, flushes the transcript and ends the backend session.
-- Network: brief WebRTC drops show "Connection unstable"; if not recovered in 10 s the session ends as `connection_lost`, keeping the transcript.
+- Network: brief WebRTC drops show "Connection unstable"; if not recovered in 10 s, or if the Gemini socket closes, the browser asks the backend for a new connection to the same session (5 tries). Only then does it end as `connection_lost`, keeping the transcript. See [LOW_BANDWIDTH_AND_AUDIO.md](LOW_BANDWIDTH_AND_AUDIO.md).
 - Refresh: the active session id is kept in `sessionStorage`; on reload it is ended as `page_refresh` and the user is told.
 - Backend safety nets: starting a new session marks any other active one `interrupted` (`superseded`); active sessions without activity (heartbeat every 60 s) for `STALE_SESSION_MINUTES` are marked `interrupted` at startup and when history is listed.
 - Pause mutes the mic, cancels the coach's current reply and clears buffered audio. Paused time doesn't count toward the session timer.
@@ -58,6 +58,7 @@ Backend: provider calls use timeouts and retry with backoff for network errors, 
 - Default models are the lower-cost `gpt-realtime-2.1-mini` and `gpt-transcribe`; both selectable in Settings.
 - The browser forwards `response.done` usage to the backend, which stores tokens and an **estimated** cost from a dated price table (`app/services/pricing.py`). Models without a verified price show no estimate rather than a guess.
 - Sessions have a planned duration and end automatically.
+- The voice context is limited (`REALTIME_CONTEXT_TOKENS`), and text calls are never repeated after a timeout. See [TOKEN_AND_COST_OPTIMIZATION.md](TOKEN_AND_COST_OPTIMIZATION.md).
 
 ### 8. Single local user (Phase 1)
 All tables carry `user_id`, but there is no login yet: the backend creates one local user at startup and binds to `127.0.0.1`. Add authentication before exposing the backend on a network.

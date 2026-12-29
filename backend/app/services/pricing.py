@@ -7,7 +7,7 @@ Prices are USD per 1M tokens (or per minute for transcription).
 
 from dataclasses import dataclass
 
-PRICE_TABLE_VERSION = "2026-12-08"
+PRICE_TABLE_VERSION = "2026-12-27"
 
 
 @dataclass(frozen=True)
@@ -45,24 +45,48 @@ class TextPrice:
     source: str
 
 
-# Verified against https://developers.openai.com/api/docs/pricing on 2026-12-08.
+# OpenAI: standard (not Batch) rates, verified against https://developers.openai.com/api/docs/pricing on 2026-12-27.
+# Until 2026-12-27 this table held the Batch rates for Terra and Luna, so older saved estimates are about half.
 TEXT_PRICES: dict[str, TextPrice] = {
-    "gpt-6.1-terra": TextPrice(0.50, 0.025, 2.50, "OpenAI pricing page, 2026-12-08"),
-    "gpt-6-luna": TextPrice(0.05, 0.005, 0.25, "OpenAI pricing page, 2026-12-08"),
-    "gpt-6.2-sol": TextPrice(2.00, 0.10, 10.00, "OpenAI pricing page, 2026-12-08"),
+    "gpt-6.1-terra": TextPrice(1.00, 0.05, 5.00, "OpenAI pricing page, 2026-12-27"),
+    "gpt-6-luna": TextPrice(0.10, 0.01, 0.50, "OpenAI pricing page, 2026-12-27"),
+    "gpt-6.2-sol": TextPrice(2.00, 0.10, 10.00, "OpenAI pricing page, 2026-12-27"),
     "gemini-3.5-flash-lite": TextPrice(0.30, 0.03, 2.50, "Gemini pricing (third-party summary), 2026-12-08"),
     "gemini-2.5-flash-lite": TextPrice(0.10, 0.01, 0.40, "Gemini pricing (third-party summary), 2026-12-08"),
     # Introductory price until 31 Dec 2026; $1.50 / $7.50 from 1 Jan 2027.
     "gemini-3.8-flash": TextPrice(0.75, 0.075, 3.75, "Gemini pricing (third-party summary), 2026-12-08"),
 }
 
+# USD per 1M input tokens for search vectors (AI Learning Studio).
+EMBEDDING_PRICES: dict[str, tuple[float, str]] = {
+    "text-embedding-3-small": (0.02, "OpenAI model page, 2026-12-27"),
+    "gemini-embedding-001": (0.15, "Gemini pricing page, 2026-12-27"),
+}
 
-def estimate_text_cost(model: str, *, input_tokens: int, cached_input_tokens: int, output_tokens: int) -> float | None:
+# USD per web search. Tokens are billed on top. OpenAI pricing page, 2026-12-27.
+WEB_SEARCH_PRICES: dict[str, float] = {"openai": 0.01}
+
+
+def estimate_embedding_cost(model: str, input_tokens: int | None) -> float | None:
+    entry = EMBEDDING_PRICES.get(model)
+    if entry is None or input_tokens is None:
+        return None
+    return round(entry[0] * input_tokens / 1_000_000, 8)
+
+
+# Storing a prompt in OpenAI's cache costs 25% on top of the input price (prompt caching guide, 2026-12-27).
+CACHE_WRITE_SURCHARGE = 0.25
+
+
+def estimate_text_cost(
+    model: str, *, input_tokens: int, cached_input_tokens: int, output_tokens: int, cache_write_tokens: int = 0
+) -> float | None:
     price = TEXT_PRICES.get(model)
     if price is None:
         return None
     cached = min(cached_input_tokens, input_tokens)
-    cost = ((input_tokens - cached) * price.text_in + cached * price.text_cached_in + output_tokens * price.text_out) / 1_000_000
+    written = min(cache_write_tokens, input_tokens - cached)
+    cost = ((input_tokens - cached + CACHE_WRITE_SURCHARGE * written) * price.text_in + cached * price.text_cached_in + output_tokens * price.text_out) / 1_000_000
     return round(cost, 6)
 
 

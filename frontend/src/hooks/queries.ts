@@ -1,3 +1,5 @@
+import { patience } from "@/lib/connection";
+import { retryLostConnection } from "@/lib/retry";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/services/api/endpoints";
 import type { PracticeStatus, PresentationMode, PresentationSessionIn, UserSettings, VocabularyStatus, Writing, WritingKind } from "@/types/api";
@@ -20,6 +22,7 @@ export const queryKeys = {
   presentation: (id: number) => ["presentation", id] as const,
 };
 
+export const useAppUsage = () => useQuery({ queryKey: ["app-usage"], queryFn: () => api.usage() });
 export const useCatalog = () => useQuery({ queryKey: queryKeys.catalog, queryFn: api.catalog, staleTime: Infinity });
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: api.getSettings });
 export const useProviders = () => useQuery({ queryKey: queryKeys.providers, queryFn: api.providers });
@@ -60,7 +63,7 @@ export const useReport = (sessionId: number, enabled = true) =>
     queryKey: queryKeys.report(sessionId),
     queryFn: () => api.report(sessionId),
     enabled: enabled && Number.isFinite(sessionId),
-    refetchInterval: (q) => (q.state.data && ["pending", "running"].includes(q.state.data.status) ? 3000 : false),
+    refetchInterval: (q) => (q.state.data && ["pending", "running"].includes(q.state.data.status) ? 3000 * patience() : false),
   });
 
 export function useRequestReport(sessionId: number) {
@@ -127,6 +130,7 @@ export function useSubmitWriting() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: { kind: WritingKind; context?: string; text: string }) => api.submitWriting(data),
+    ...retryLostConnection,
     onSuccess: (data) => {
       qc.setQueryData(queryKeys.writing(data.id), data);
       void qc.invalidateQueries({ queryKey: ["writing", "list"] });
@@ -172,7 +176,7 @@ export const usePresentationSession = (id: number | null) =>
     refetchInterval: (q) => {
       const d = q.state.data;
       if (!d) return false;
-      return PLAN_BUSY.includes(d.plan_status) || ["pending", "running"].includes(d.report_status ?? "") ? 3000 : false;
+      return PLAN_BUSY.includes(d.plan_status) || ["pending", "running"].includes(d.report_status ?? "") ? 3000 * patience() : false;
     },
   });
 

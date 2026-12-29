@@ -88,7 +88,7 @@ function WordCard({ item: v }: { item: VocabularyNotebookItem }) {
       <p className="italic">“{v.example}”</p>
       {v.when_to_use && <p className="text-xs text-muted-foreground">Use it: {v.when_to_use}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-2">
-        <ListenButton src={api.vocabularySpeechUrl(v.id)} label="Listen to example" />
+        <ListenButton text={v.example || v.suggestion} src={api.vocabularySpeechUrl(v.id)} label="Listen to example" />
         {v.status === "new" ? (
           <Button size="sm" variant="secondary" onClick={() => setStatus.mutate({ id: v.id, status: "learned" })} disabled={setStatus.isPending}>
             <CheckCircle2 /> Mark as learned

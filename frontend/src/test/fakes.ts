@@ -6,6 +6,7 @@ export class FakeTrack {
   enabled = true;
   stopped = false;
   kind = "audio";
+  label = "";
   stop = vi.fn(() => {
     this.stopped = true;
   });
@@ -86,6 +87,7 @@ export const endedDetail: SessionDetail = {
 export function fakeApi() {
   return {
     startSession: vi.fn(async () => sessionStart),
+    reconnectSession: vi.fn(async () => sessionStart.connection),
     endSession: vi.fn(async () => endedDetail),
     endSessionBeacon: vi.fn(),
     addMessages: vi.fn(async () => ({ saved: 1 })),

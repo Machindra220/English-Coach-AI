@@ -47,7 +47,7 @@ function ProfileCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle as="h2" className="flex items-center gap-2">
           <UserRound className="size-4 text-primary" /> Profile
         </CardTitle>
         <CardDescription>How the app greets you.</CardDescription>
@@ -127,7 +127,7 @@ function PasswordCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle as="h2" className="flex items-center gap-2">
           <KeyRound className="size-4 text-primary" /> Change password
         </CardTitle>
         <CardDescription>After the change, every other device where you are signed in is signed out.</CardDescription>

@@ -33,10 +33,8 @@ from app.core.http import request_with_retry
 log = logging.getLogger("app.providers.openai")
 
 PROVIDER_ID = "openai"
-FALLBACK_TRANSCRIPTION_MODEL = "gpt-4o-transcribe"
-# Newer transcription models take a list of languages; older ones take a single language.
-_MULTI_LANGUAGE_MODELS = {"gpt-transcribe", "gpt-live-transcribe"}
-_PROMPT_MODELS = {"gpt-transcribe", "gpt-live-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "gpt-4o-mini-transcribe-2025-12-15"}
+TRANSCRIPTION_MODEL = "gpt-transcribe"
+LIVE_TRANSCRIPTION_MODEL = "gpt-live-transcribe"
 WEBRTC_CALLS_URL = "https://api.openai.com/v1/realtime/calls"
 
 OPENAI_INFO = ProviderInfo(
@@ -50,14 +48,12 @@ OPENAI_INFO = ProviderInfo(
         ModelOption("gpt-realtime", "GPT Realtime (previous)", "Older flagship model"),
     ],
     transcription_models=[
-        ModelOption("gpt-transcribe", "GPT Transcribe", "Newest model, better with accents and noise, low cost (recommended)"),
-        ModelOption("gpt-live-transcribe", "GPT Live Transcribe", "Newest low-latency model, about 4x the cost of GPT Transcribe"),
-        ModelOption("gpt-4o-transcribe", "GPT-4o Transcribe (older)", "Older model, retiring Feb 2027"),
-        ModelOption("gpt-4o-mini-transcribe", "GPT-4o mini Transcribe (older)", "Older low-cost model, retiring Feb 2027"),
+        ModelOption(TRANSCRIPTION_MODEL, "GPT Transcribe", "Newest model, better with accents and noise, low cost (recommended)"),
+        ModelOption(LIVE_TRANSCRIPTION_MODEL, "GPT Live Transcribe", "Newest low-latency model, about 4x the cost of GPT Transcribe"),
     ],
     voices=[ModelOption(v, v.capitalize()) for v in ("marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse")],
     default_realtime_model="gpt-realtime-2.1-mini",
-    default_transcription_model="gpt-transcribe",
+    default_transcription_model=TRANSCRIPTION_MODEL,
     default_voice="marin",
     key_help_url="https://platform.openai.com/api-keys",
     analysis_models=[
@@ -67,7 +63,8 @@ OPENAI_INFO = ProviderInfo(
     ],
     default_analysis_model="gpt-6.1-terra",
     feedback_model="gpt-6-luna",
-    speech_model="gpt-4o-mini-tts",
+    embedding_model="text-embedding-3-small",
+    web_search=True,
 )
 
 
@@ -110,13 +107,13 @@ class OpenAIRealtimeProvider(RealtimeVoiceProvider):
 
     async def create_realtime_credentials(self, api_key: str, config: RealtimeSessionConfig) -> RealtimeCredentials:
         headers = {"OpenAI-Safety-Identifier": config.safety_identifier} if config.safety_identifier else None
-        # Transcription options differ between models and evolve quickly. If OpenAI rejects
-        # the richer config, retry with a minimal one, then with a long-standing model, so a
+        # Transcription (and truncation) options differ between models and evolve quickly. If OpenAI rejects
+        # the richer config, retry with a minimal one, then with the other current model, so a
         # transcription option never stops the learner from practising.
         attempts = [
             (config.transcription_model, False),
             (config.transcription_model, True),
-            (FALLBACK_TRANSCRIPTION_MODEL, True),
+            (LIVE_TRANSCRIPTION_MODEL if config.transcription_model == TRANSCRIPTION_MODEL else TRANSCRIPTION_MODEL, True),
         ]
         async with self._client(api_key) as client:
             for index, (transcription_model, minimal) in enumerate(attempts):
@@ -132,7 +129,7 @@ class OpenAIRealtimeProvider(RealtimeVoiceProvider):
                     if index == len(attempts) - 1:
                         raise
                     log.warning(
-                        "transcription config rejected, retrying simpler config",
+                        "voice session options rejected, retrying simpler config",
                         extra={"transcription_model": transcription_model, "minimal": minimal, "detail": exc.detail},
                     )
         data = response.json()
@@ -200,11 +197,8 @@ def build_transcription_config(config: RealtimeSessionConfig, model: str, *, min
     transcription: dict = {"model": model}
     if minimal:
         return transcription
-    if model in _MULTI_LANGUAGE_MODELS:
-        transcription["languages"] = [config.language]
-    else:
-        transcription["language"] = config.language
-    if config.transcription_prompt and model in _PROMPT_MODELS:
+    transcription["languages"] = [config.language]
+    if config.transcription_prompt:
         transcription["prompt"] = config.transcription_prompt
     return transcription
 
@@ -224,7 +218,7 @@ def build_session_payload(
         # or being cut off; the browser sends response.create when they ask for questions.
         audio_input["turn_detection"] |= {"create_response": False, "interrupt_response": False}
     audio_input["noise_reduction"] = {"type": config.noise_reduction} if config.noise_reduction else None
-    return {
+    payload = {
         "type": "realtime",
         "model": config.model,
         "instructions": config.instructions,
@@ -234,3 +228,10 @@ def build_session_payload(
             "output": {"voice": config.voice, "speed": config.speech_speed},
         },
     }
+    if not minimal_transcription:
+        # Dropping half at once keeps the rest in the prompt cache for many turns. Dropping a little on every turn
+        # (the default at the limit) would make each reply pay the full, uncached price for the conversation.
+        payload["truncation"] = {
+            "type": "retention_ratio", "retention_ratio": 0.5, "token_limits": {"post_instructions": config.context_tokens},
+        }
+    return payload

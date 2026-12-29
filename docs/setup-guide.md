@@ -39,6 +39,7 @@ If PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser
 | `PROVIDER_TIMEOUT_SECONDS` | `20` | Timeout for provider calls |
 | `PROVIDER_MAX_RETRIES` | `2` | Retries for network errors / 5xx / rate limits |
 | `REALTIME_CLIENT_SECRET_TTL_SECONDS` | `600` | How long the browser has to open the voice connection (10 to 7200) |
+| `REALTIME_CONTEXT_TOKENS` | `12000` | How much of a voice conversation the coach keeps in mind (5000 to 100000). Lower is cheaper in long sessions |
 | `SESSION_CREATE_LIMIT_PER_MINUTE` | `6` | Protects your API budget |
 | `STALE_SESSION_MINUTES` | `5` | Active sessions with no activity this long are marked interrupted |
 | `AUTO_MIGRATE` | `true` | Run Alembic migrations at startup |
@@ -137,9 +138,9 @@ npm run build
 | "Microphone access needs a secure page" | Open `http://localhost:5173`, not an IP address |
 | Coach can't hear you | Check the right input device is the system default; check Mute isn't on |
 | Coach hears itself / talks to itself | Use headphones |
-| Transcript misses or garbles words | Settings → Microphone: pick the one you use. Try "GPT Live Transcribe". Speak at a steady volume about 20–30 cm from a laptop mic. If words get cut, try Microphone "No OpenAI noise reduction" |
+| Transcript misses or garbles words | Settings → Microphone: Automatic normally fits; otherwise pick the one you use. Try "GPT Live Transcribe". Speak at a steady volume about 20–30 cm from a laptop mic. If words get cut, try Microphone "No OpenAI noise reduction" |
 | Report says "couldn't be created" | Open it and press Try again. Check your key has access to the analysis model chosen in Settings → Feedback reports, or pick another model |
 | Report says "Not enough to analyse" | Speak a bit more next time (at least two answers, about 25 words) |
-| Listen button shows "Retry audio" | Speech generation failed; check your key and credit, then press it again |
+| Listen makes no sound or says no English voice is installed | Settings → Reading voice: choose a voice and press Test. On Windows, voices are added under Settings → Time & language → Speech |
 | Practice says words you didn't say | Record closer to the mic in a quiet room. What was heard is always shown, so you can judge it yourself |
 | Corporate network blocks the voice connection | WebRTC needs outbound UDP or TURN-friendly networks; try another network |

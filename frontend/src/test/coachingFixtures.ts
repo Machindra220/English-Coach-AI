@@ -21,6 +21,7 @@ export const correction = {
 };
 
 export const practiceItem: PracticeItem = {
+  provider: "openai",
   ...correction,
   session_topic: "Office Communication",
   session_started_at: new Date().toISOString(),

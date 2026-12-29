@@ -113,7 +113,7 @@ function PracticeCard({ item }: { item: PracticeItem }) {
       void qc.invalidateQueries({ queryKey: ["practice"] });
     },
   });
-  const recorder = useRecorder({ onComplete: (blob) => submit.mutate(blob) });
+  const recorder = useRecorder({ provider: item.provider, onComplete: (blob) => submit.mutate(blob) });
   const target = variants.find((v) => v.key === variant) ?? variants[0];
   const recording = recorder.state === "recording";
   const busy = recorder.state === "requesting" || submit.isPending;
@@ -154,7 +154,7 @@ function PracticeCard({ item }: { item: PracticeItem }) {
             </div>
             <div className="rounded-md bg-muted/60 px-3 py-2 text-sm font-medium">{target.text}</div>
             <div className="flex flex-wrap items-center gap-2">
-              <ListenButton src={api.speechUrl(item.id, target.key)} />
+              <ListenButton text={target.text} src={api.speechUrl(item.id, target.key)} />
               {recording ? (
                 <Button size="sm" variant="danger" onClick={recorder.stop} className="min-w-28 tabular-nums">
                   <Square /> Stop ({Math.ceil((recorder.maxMs - recorder.elapsedMs) / 1000)}s)

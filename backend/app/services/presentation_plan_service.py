@@ -11,7 +11,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai_providers.base import ProviderError
+from app.ai_providers.base import ProviderError, StructuredResult
 from app.ai_providers.registry import ProviderRegistry
 from app.analysis.compare import normalize
 from app.analysis.presentation_plan_prompts import SYSTEM_PROMPT, build_user_prompt, plan_schema
@@ -189,19 +189,39 @@ class PresentationPlanService:
             await self._generate(pres)
         except (ProviderError, AppError) as exc:
             await self.db.rollback()
-            await self._fail(pres_id, exc.message)
+            await self._fail(pres_id, exc.message, usage=getattr(exc, "usage", None))
         except Exception:
             log.exception("plan crashed", extra={"presentation_id": pres_id})
             await self.db.rollback()
             await self._fail(pres_id, "Something went wrong while writing the improvement plan. Please try again.")
 
-    async def _fail(self, pres_id: int, message: str, status: str = "failed") -> None:
+    async def _fail(self, pres_id: int, message: str, status: str = "failed", usage: StructuredResult | None = None) -> None:
         pres = await self.db.get(PresentationSession, pres_id)
         if pres is None:
             return
         pres.plan_status = status
         pres.plan_error = message[:500]
+        if usage is not None:  # the provider answered, so it probably charged for the call
+            session = await self.db.get(PracticeSession, pres.practice_session_id) if pres.practice_session_id else None
+            if session is not None:
+                self._record_usage(pres, await self._model(pres.user_id, session.provider), usage)
         await self.db.commit()
+
+    async def _model(self, user_id: int, provider_id: str) -> str:
+        settings = await UserRepository(self.db).get_settings(user_id)
+        if settings and settings.preferred_provider == provider_id:
+            return settings.analysis_model
+        return self.registry.get(provider_id).info.default_analysis_model
+
+    @staticmethod
+    def _record_usage(pres: PresentationSession, model: str, result: StructuredResult) -> None:
+        pres.plan_model = result.model or model
+        pres.plan_input_tokens = result.input_tokens
+        pres.plan_output_tokens = result.output_tokens
+        pres.plan_cost_usd = estimate_text_cost(
+            model, input_tokens=result.input_tokens, cached_input_tokens=result.cached_input_tokens, output_tokens=result.output_tokens,
+            cache_write_tokens=result.cache_write_tokens,
+        )
 
     async def _generate(self, pres: PresentationSession) -> None:
         session = await self.db.get(PracticeSession, pres.practice_session_id) if pres.practice_session_id else None
@@ -236,9 +256,7 @@ class PresentationPlanService:
             ]
         camera = flatten_metrics(json.loads(pres.metrics_json))
 
-        settings = await UserRepository(self.db).get_settings(pres.user_id)
-        info = self.registry.get(session.provider).info
-        model = settings.analysis_model if settings and settings.preferred_provider == session.provider else info.default_analysis_model
+        model = await self._model(pres.user_id, session.provider)
         api_key = await self.providers.get_api_key(pres.user_id, session.provider)
         result = await self.registry.text(session.provider).generate_json(
             api_key,
@@ -251,6 +269,7 @@ class PresentationPlanService:
             schema_name="presentation_plan",
             schema=plan_schema(),
             max_output_tokens=4000,
+            context="writing your improvement plan",
         )
         data = result.data
         check = dict(camera=camera, report=facts, has_corrections=bool(corrections), transcript_words=transcript_words)
@@ -269,12 +288,7 @@ class PresentationPlanService:
         pres.plan_json = json.dumps(plan)
         pres.plan_status = "completed"
         pres.plan_error = None
-        pres.plan_model = result.model or model
-        pres.plan_input_tokens = result.input_tokens
-        pres.plan_output_tokens = result.output_tokens
-        pres.plan_cost_usd = estimate_text_cost(
-            model, input_tokens=result.input_tokens, cached_input_tokens=result.cached_input_tokens, output_tokens=result.output_tokens
-        )
+        self._record_usage(pres, model, result)
         await self.db.commit()
         dropped = len(data.get("did_well") or []) + len(data.get("improve") or []) - len(plan["did_well"]) - len(plan["improve"])
         log.info("plan completed", extra={"presentation_id": pres.id, "dropped_unverified": dropped})

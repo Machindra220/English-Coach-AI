@@ -54,11 +54,11 @@ async def test_missing_secret_in_response():
 
 
 def test_session_payload_shape():
-    cfg = RealtimeSessionConfig(model="gpt-realtime-2.1-mini", instructions="be nice", voice="cedar", transcription_model="gpt-4o-mini-transcribe", speech_speed=0.9)
+    cfg = RealtimeSessionConfig(model="gpt-realtime-2.1-mini", instructions="be nice", voice="cedar", transcription_model="gpt-live-transcribe", speech_speed=0.9)
     p = build_session_payload(cfg)
     assert p["type"] == "realtime" and p["output_modalities"] == ["audio"]
     assert p["audio"]["input"]["turn_detection"]["type"] == "semantic_vad"
-    assert p["audio"]["input"]["transcription"]["language"] == "en"  # gpt-4o-mini-transcribe: single language
+    assert p["audio"]["input"]["transcription"]["languages"] == ["en"]
     assert p["audio"]["output"] == {"voice": "cedar", "speed": 0.9}
 
 

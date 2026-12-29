@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import time
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -13,7 +14,7 @@ from app.ai_providers.registry import ProviderRegistry
 from app.analysis.compare import compare
 from app.core.config import BACKEND_DIR
 from app.core.crypto import SecretBox
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.time import utcnow
 from app.models import PracticeAttempt, PracticeSession, SentenceCorrection
 from app.prompts.catalog import TOPICS_BY_KEY
@@ -27,6 +28,7 @@ log = logging.getLogger("app.practice")
 
 TTS_INSTRUCTIONS = "Speak clearly and naturally, at a slightly slower pace than usual, for an English learner to repeat."
 TTS_CACHE_DIR = BACKEND_DIR / "data" / "tts_cache"
+SPEECH_CACHE_DAYS = 90
 
 FEEDBACK_SCHEMA = {
     "type": "object",
@@ -117,6 +119,7 @@ class PracticeService:
             items.append(
                 PracticeItemOut(
                     **correction_out(c).model_dump(),
+                    provider=s.provider,
                     session_topic=topic.title if topic else s.topic_key,
                     session_started_at=s.started_at,
                 )
@@ -154,7 +157,10 @@ class PracticeService:
         key = hashlib.sha256(f"{provider_id}|{voice}|{TTS_INSTRUCTIONS}|{text}".encode()).hexdigest()
         path = TTS_CACHE_DIR / f"{key}.{ext}"
         if path.exists():
+            path.touch()  # still in use, see prune_speech_cache
             return path.read_bytes(), media_type
+        if not info.speech_model:
+            raise ConflictError(f"{info.name} has no speech model. The browser reads the sentence instead.", code="no_speech_model")
         api_key = await self.providers.get_api_key(user_id, provider_id)
         audio = await text_provider.synthesize_speech(api_key, text=text, voice=voice, instructions=TTS_INSTRUCTIONS)
         try:
@@ -173,7 +179,7 @@ class PracticeService:
         settings = await UserRepository(self.db).get_settings(user_id)
         api_key = await self.providers.get_api_key(user_id, session.provider)
         text_provider = self.registry.text(session.provider)
-        said = await text_provider.transcribe(
+        heard = await text_provider.transcribe(
             api_key,
             audio=audio,
             filename=filename,
@@ -186,6 +192,7 @@ class PracticeService:
             # No target sentence in the prompt: that would bias the transcript towards "correct".
             prompt="An English learner reading one sentence aloud. Transcribe exactly what is said, keeping any mistakes.",
         )
+        said = heard.text
         if not said:
             raise AppError("We couldn't hear any speech in that recording. Please try again a little louder.", code="empty_recording", status_code=422)
 
@@ -242,7 +249,9 @@ class PracticeService:
                 ),
                 schema_name="practice_feedback",
                 schema=FEEDBACK_SCHEMA,
-                max_output_tokens=400,
+                max_output_tokens=600,
+                context="writing feedback",
+                effort="none",
             )
             text = str(out.data.get("feedback") or "").strip()
             return text[:600] or fallback
@@ -277,6 +286,20 @@ def _fallback_feedback(result) -> str:
     if result.extra:
         parts.append("You also said: " + ", ".join(f'"{w}"' for w in result.extra[:6]) + ".")
     return " ".join(parts) or "Almost! Listen to the sentence once more and try again."
+
+
+def prune_speech_cache(days: int = SPEECH_CACHE_DAYS) -> int:
+    """Deletes spoken sentences nobody has played for a while, also those of removed sessions."""
+    oldest = time.time() - days * 86_400
+    removed = 0
+    for path in TTS_CACHE_DIR.glob("*.*"):
+        try:
+            if path.suffix in (".mp3", ".wav") and path.stat().st_mtime < oldest:
+                path.unlink()
+                removed += 1
+        except OSError:
+            log.warning("could not remove cached speech audio")
+    return removed
 
 
 def tts_cache_dir() -> Path:

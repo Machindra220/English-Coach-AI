@@ -74,7 +74,7 @@ def test_notebook_search_category_and_counts(configured_client, history):
     assert len(page["items"]) == 1 and page["total"] == 10
 
 
-def test_vocabulary_notebook(configured_client, history, openai_mock, tmp_path, monkeypatch):
+def test_vocabulary_notebook(configured_client, history):
     voc = configured_client.get("/api/vocabulary").json()
     assert voc["total"] == 4 and voc["counts"] == {"new": 4, "learned": 0}
     item = voc["items"][0]
@@ -86,13 +86,8 @@ def test_vocabulary_notebook(configured_client, history, openai_mock, tmp_path, 
     assert configured_client.get("/api/vocabulary?q=nothing-like-this").json()["total"] == 0
     assert configured_client.put("/api/vocabulary/999/status", json={"status": "learned"}).status_code == 404
 
-    import app.services.practice_service as ps
-
-    monkeypatch.setattr(ps, "TTS_CACHE_DIR", tmp_path / "tts")
-    tts = openai_mock.post("/audio/speech").mock(return_value=Response(200, content=b"ID3voc"))
-    audio = configured_client.get(f"/api/vocabulary/{item['id']}/speech")
-    assert audio.status_code == 200 and audio.content == b"ID3voc"
-    assert json.loads(tts.calls.last.request.content)["input"] == "I'm facing a significant challenge in my project."
+    # OpenAI has no speech model any more: the browser reads the example.
+    assert configured_client.get(f"/api/vocabulary/{item['id']}/speech").status_code == 409
 
 
 def test_reanalysis_blocked_when_vocabulary_learned(configured_client, history):

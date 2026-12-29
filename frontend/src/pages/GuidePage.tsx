@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   Camera,
   ClipboardList,
+  GraduationCap,
   History,
   KeyRound,
   LifeBuoy,
@@ -65,7 +66,7 @@ const SECTIONS: Section[] = [
             this computer and never kept in your browser.
           </li>
           <li>
-            Set <b>Your English level</b> and the <b>Microphone</b> you use (laptop mic or headset).
+            Set <b>Your English level</b>. <b>Microphone</b> can stay on Automatic: noise reduction then matches the microphone you use.
           </li>
         </Steps>
         <Tip>You can save keys for both providers and switch between them at any time. Past sessions keep working either way.</Tip>
@@ -411,6 +412,88 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "learning",
+    title: "15. Learn from your own documents and code",
+    icon: GraduationCap,
+    link: { to: "/learning", label: "Open AI Learning Studio" },
+    body: (
+      <>
+        <Steps>
+          <li>
+            In <b>AI Learning Studio</b> press <b>New collection</b>. Drop PDF, Word, PowerPoint, Markdown or text files, or paste the link of a
+            public GitHub repository, press <b>Check</b> and choose the files.
+          </li>
+          <li>
+            Read what is sent to your AI provider and tick the box if you agree. Tick <b>Keyword search only</b> if the full text should not be
+            sent for indexing.
+          </li>
+          <li>
+            Open the collection, choose your level and press <b>Make a plan with AI</b>, or <b>Use the outline</b> for a free plan in the order of
+            the material. For a single chapter, open it in the outline and press <b>Teach me this</b>.
+          </li>
+          <li>
+            Open a topic and press <b>Start the lesson</b>. It is taught step by step: press <b>Continue</b> when you are ready, answer the check
+            questions, then <b>Mark as completed</b>.
+          </li>
+          <li>
+            Not clear yet? Use <b>Explain again</b>, <b>Simplify</b>, <b>More examples</b>, <b>Draw it</b> or <b>Deep dive</b>, or ask in{" "}
+            <b>Ask AI</b>. You can also paste code or an error message there.
+          </li>
+          <li>
+            Open the <b>Practice</b> tab of the topic for a quiz and flashcards, and <b>Hands-on</b> for a practical task with hints and a review of
+            your work.
+          </li>
+          <li>
+            Open <b>Voice Learning</b>. With <b>Teach me</b> your browser reads the lesson to you, section by section, and asks questions that you can
+            answer by voice. With <b>Let me explain</b> you explain the topic in your own words, correct the text and press <b>Check my explanation</b>.
+          </li>
+          <li>
+            Look at <b>Journal</b>: finished topics, quizzes, tasks and revisions are added for you, without AI. Write your own with <b>New entry</b>, or
+            press <b>Help me reflect</b> and answer a few questions about today. <b>Overview</b> shows your study time, streak and what comes next.
+          </li>
+          <li>
+            <b>Analytics</b> shows how well you know each topic, what changed, where your gaps are and one step for each. It is counted from your
+            results without AI. <b>Goals</b> is optional: set a daily or weekly target, or topics to finish by a date.
+          </li>
+          <li>
+            When the dashboard says something is due, press <b>Revise</b>. A few minutes on several days work better than one long session.
+          </li>
+        </Steps>
+        <Tips>
+          <li>
+            No book or repository? Choose <b>A goal</b> in <b>New collection</b>, for example "learn Kubernetes". These lessons come from the AI's
+            general knowledge and have no sources.
+          </li>
+          <li>
+            Quizzes, flashcards, the recap and revision use saved questions and are free. Only answers in your own words are checked by AI.
+          </li>
+          <li>
+            <b>Save to notes</b> keeps an answer or explanation. <b>Notes</b> at the top right shows all notes of the collection.
+          </li>
+          <li>
+            Lessons and explanations are written once and saved, so opening them again is free. The small numbers open the passage a statement came
+            from; text without a number is the tutor's own explanation.
+          </li>
+          <li>
+            Your step in every lesson is saved. <b>Continue</b> on the dashboard brings you back to it.
+          </li>
+          <li>
+            <b>Edit</b> in the plan overview lets you rename, move and remove topics or change your level. A new plan keeps your progress.
+          </li>
+          <li>
+            <b>Find resources</b> under a lesson searches the web once, only when you press it. It needs OpenAI and costs about 1 to 4 cents.
+          </li>
+          <li>
+            Tick <b>Only the open topic</b> to keep an answer to what you are studying. <b>Deep dive</b> uses a stronger model and costs more.
+          </li>
+          <li>
+            Under <b>Material and privacy</b> you can add files, get the latest version of a repository, withdraw your consent or delete everything.
+          </li>
+        </Tips>
+      </>
+    ),
+  },
+  {
     id: "routine",
     title: "A simple daily routine (20 minutes)",
     icon: CalendarCheck,
@@ -442,6 +525,23 @@ const SECTIONS: Section[] = [
           In the Presentation Coach's voice modes, your voice goes to your AI provider as in Voice Practice. The AI never sees the camera; the
           improvement plan is written from the stored numbers, the report and your transcript.
         </li>
+        <li>
+          AI Learning Studio keeps your files on this computer. After you agree, passages of them go to your AI provider: once to build the search
+          index, and a few with each question.
+        </li>
+        <li>
+          In Voice Learning, your recording goes to your AI provider to be written down and is then dropped. The text stays on this computer; you can
+          delete it below each result. Take the permission back in <b>Settings</b>.
+        </li>
+        <li>
+          Your learning journal stays on this computer. Only <b>Write my entry</b> in Help me reflect sends something to your AI provider: your answers
+          and the short list of today's results.
+        </li>
+        <li>
+          Opening <b>Analytics</b> and <b>Goals</b> sends nothing. Only <b>Write a summary</b> does, and it sends topic names and counted results, never
+          your answers or material.
+        </li>
+        <li><b>Settings, Your AI usage</b> shows which part of the app used how many tokens in the last 30 days.</li>
         <li>Cost figures are estimates from token counts. Your provider's billing page shows the real charges.</li>
       </Tips>
     ),
@@ -475,7 +575,7 @@ const SECTIONS: Section[] = [
           your system settings.
         </li>
         <li>
-          <b>Transcripts miss words</b>: use a headset, set Microphone to “Headset or earbuds”, or try the other provider.
+          <b>Transcripts miss words</b>: use a headset, choose your microphone yourself in Settings if Automatic doesn’t fit, or try the other provider.
         </li>
         <li>
           <b>A report failed</b>: open the session in Practice History and press Try again.

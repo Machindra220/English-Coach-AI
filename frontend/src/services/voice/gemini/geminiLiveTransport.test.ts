@@ -7,6 +7,7 @@ import { Resampler, base64ToBytes, bytesToBase64, encodeWav, floatToPcm16, pcm16
 
 class FakeSocket implements LiveSocket {
   readyState = 0;
+  bufferedAmount = 0;
   sent: Record<string, unknown>[] = [];
   onopen: ((ev: Event) => void) | null = null;
   onmessage: ((ev: MessageEvent) => void) | null = null;
@@ -44,8 +45,14 @@ class FakeAudioIO implements LiveAudioIO {
   drained: (() => void) | null = null;
   stopped = 0;
   closed = false;
-  async startCapture(_s: MediaStream, onChunk: (b: string) => void) {
+  pause: (() => void) | null = null;
+  replies = 0;
+  endReply() {
+    this.replies += 1;
+  }
+  async startCapture(_s: MediaStream, onChunk: (b: string) => void, onPause: () => void) {
     this.chunk = onChunk;
+    this.pause = onPause;
   }
   play(b: string) {
     this.played.push(b);
@@ -84,7 +91,7 @@ async function flush() {
   await new Promise((r) => setTimeout(r, 0));
 }
 
-async function connected(now = () => 0) {
+async function connected(now = () => 0, resumed = 0) {
   const sockets: FakeSocket[] = [];
   const audio = new FakeAudioIO();
   const t = new GeminiLiveTransport({
@@ -99,7 +106,7 @@ async function connected(now = () => 0) {
   });
   const events: VoiceEvent[] = [];
   t.subscribe((e) => events.push(e));
-  const p = t.connect({ connection, micStream: fakeStream() as unknown as MediaStream, audioElement: fakeAudio() });
+  const p = t.connect({ connection, micStream: fakeStream() as unknown as MediaStream, audioElement: fakeAudio(), resumed });
   await flush();
   sockets[0].receive({ setupComplete: {} });
   await p;
@@ -130,6 +137,38 @@ describe("GeminiLiveTransport", () => {
     const n = socket.sent.length;
     audio.chunk!("BBBB");
     expect(socket.sent.length).toBe(n);
+  });
+
+  it("skips microphone audio while the line is too slow, so the conversation doesn't fall behind", async () => {
+    const { socket, audio, events } = await connected();
+    socket.bufferedAmount = 200_000;
+    const n = socket.sent.length;
+    audio.chunk!("AAAA");
+    audio.chunk!("BBBB");
+    expect(socket.sent.length).toBe(n);
+    socket.bufferedAmount = 0;
+    audio.chunk!("CCCC");
+    expect(socket.sent.at(-1)).toMatchObject({ realtimeInput: { audio: { data: "CCCC" } } });
+    expect(events.map((e) => e.type)).toEqual(["connected", "connection_unstable", "connection_restored"]);
+  });
+
+  it("tells the coach the audio paused when the learner is silent, but not while the mic is off", async () => {
+    const { socket, audio, t } = await connected();
+    audio.pause!();
+    expect(socket.sent.at(-1)).toEqual({ realtimeInput: { audioStreamEnd: true } });
+    t.setMicEnabled(false);
+    const n = socket.sent.length;
+    audio.pause!();
+    expect(socket.sent.length).toBe(n);
+  });
+
+  it("continues instead of greeting again after a reconnect, with ids that don't repeat", async () => {
+    const { socket, events } = await connected(undefined, 2);
+    expect(socket.sent[1]).toMatchObject({ realtimeInput: { text: expect.stringContaining("Continue") } });
+    socket.receive({ serverContent: { outputTranscription: { text: "Where were we?" } } });
+    socket.receive({ serverContent: { turnComplete: true } });
+    const final = events.find((e) => e.type === "transcript_final");
+    expect(final).toMatchObject({ itemId: expect.stringMatching(/^gemini-r2-a-/) });
   });
 
   it("turns transcripts into ordered user and coach turns, and reports usage once per turn", async () => {

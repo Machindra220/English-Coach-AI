@@ -1,7 +1,10 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ChevronsUpDown, LogOut, Menu, UserCog, X } from "lucide-react";
 import { useAuth } from "@/auth/useAuth";
+import { ConnectionNotice } from "@/components/ConnectionNotice";
+import { Loading } from "@/components/QueryState";
+import { PageErrorBoundary } from "@/lib/lazyPage";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/theme/ThemeToggle";
 import { NAV_ITEMS } from "./navigation";
@@ -210,8 +213,19 @@ export function AppLayout() {
           <span className="flex-1 text-sm font-semibold">English Coach AI</span>
           <ThemeToggle />
         </header>
+        <ConnectionNotice />
         <main className={cn("flex-1 overflow-y-auto", focusMode ? "" : "")}>
-          <Outlet />
+          <PageErrorBoundary key={location.pathname}>
+            <Suspense
+              fallback={
+                <div className="px-6">
+                  <Loading />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </PageErrorBoundary>
         </main>
       </div>
     </div>

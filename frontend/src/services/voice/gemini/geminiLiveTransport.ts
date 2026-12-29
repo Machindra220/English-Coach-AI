@@ -15,6 +15,8 @@ type Listener = (event: VoiceEvent) => void;
 
 export interface LiveSocket {
   readyState: number;
+  /** Bytes that are waiting to be sent. */
+  bufferedAmount?: number;
   binaryType?: string;
   send(data: string): void;
   close(code?: number, reason?: string): void;
@@ -64,6 +66,10 @@ const OPEN = 1;
 const SETUP_TIMEOUT_MS = 15_000;
 /** Input transcripts can arrive a little after the coach starts replying. */
 const LATE_TRANSCRIPT_MS = 1_200;
+/** About 3 and 0.4 seconds of audio at 16 kHz in base64. */
+const CONGESTED_BYTES = 128_000;
+const CLEAR_BYTES = 16_000;
+const CONTINUE = "(The connection is back. Continue the conversation as your instructions say.)";
 const KICKOFF = "(The learner has joined the call. Greet them and start the conversation as your instructions say.)";
 
 interface Turn {
@@ -82,6 +88,8 @@ export class GeminiLiveTransport implements VoiceTransport {
   private url = "";
   private resumeHandle: string | null = null;
   private reconnecting = false;
+  private congested = false;
+  private idPrefix = "gemini";
 
   private counter = 0;
   private turnIndex = 0;
@@ -114,9 +122,11 @@ export class GeminiLiveTransport implements VoiceTransport {
     for (const l of this.listeners) l(event);
   }
 
-  async connect({ connection, micStream, signal }: ConnectOptions): Promise<void> {
+  async connect({ connection, micStream, signal, resumed = 0 }: ConnectOptions): Promise<void> {
     if (!connection.setup) throw new VoiceConnectError("connect_failed", "The server did not send the Gemini session setup.");
     this.setup = connection.setup;
+    // Ids must stay unique within the session, also after a reconnect.
+    this.idPrefix = resumed ? `gemini-r${resumed}` : "gemini";
     const sep = connection.connect_url.includes("?") ? "&" : "?";
     this.url = `${connection.connect_url}${sep}access_token=${encodeURIComponent(connection.client_secret)}`;
 
@@ -128,14 +138,14 @@ export class GeminiLiveTransport implements VoiceTransport {
     if (this.closed) throw new VoiceConnectError("aborted", "Connection was cancelled.");
 
     try {
-      await audio.startCapture(micStream, (chunk) => this.sendAudio(chunk));
+      await audio.startCapture(micStream, (chunk) => this.sendAudio(chunk), () => this.pauseAudio());
     } catch (err) {
       throw new VoiceConnectError("audio_unsupported", (err as Error).message || "Could not start the microphone audio.");
     }
     this.live = true;
     this.emit({ type: "connected" });
     // The coach opens the conversation.
-    this.send({ realtimeInput: { text: KICKOFF } });
+    this.send({ realtimeInput: { text: resumed ? CONTINUE : KICKOFF } });
   }
 
   /** Opens a socket and waits for setupComplete. Also used to resume after goAway. */
@@ -209,7 +219,8 @@ export class GeminiLiveTransport implements VoiceTransport {
     }
   }
 
-  disconnect() {
+  disconnect(_options?: { keepMic?: boolean }) {
+    // The microphone belongs to the caller.
     if (this.closed) return;
     this.closed = true;
     this.live = false;
@@ -238,7 +249,21 @@ export class GeminiLiveTransport implements VoiceTransport {
 
   private sendAudio(base64: string) {
     if (!this.micEnabled || !this.live || this.reconnecting) return;
+    // On a line that is too slow, audio piles up here and the coach would answer later and later.
+    const waiting = this.socket?.bufferedAmount ?? 0;
+    if (waiting > CONGESTED_BYTES && !this.congested) {
+      this.congested = true;
+      this.emit({ type: "connection_unstable" });
+    } else if (waiting < CLEAR_BYTES && this.congested) {
+      this.congested = false;
+      this.emit({ type: "connection_restored" });
+    }
+    if (this.congested) return;
     this.send({ realtimeInput: { audio: { data: base64, mimeType: "audio/pcm;rate=16000" } } });
+  }
+
+  private pauseAudio() {
+    if (this.micEnabled && this.live && !this.reconnecting) this.send({ realtimeInput: { audioStreamEnd: true } });
   }
 
   private onSocketClosed(socket: LiveSocket, ev: CloseEvent) {
@@ -315,7 +340,7 @@ export class GeminiLiveTransport implements VoiceTransport {
 
   private nextId(role: Role) {
     this.counter += 1;
-    return `gemini-${role === "user" ? "u" : "a"}-${this.counter}`;
+    return `${this.idPrefix}-${role === "user" ? "u" : "a"}-${this.counter}`;
   }
 
   private onUserText(text: string) {
@@ -374,6 +399,7 @@ export class GeminiLiveTransport implements VoiceTransport {
   }
 
   private onTurnComplete() {
+    this.audio?.endReply();
     this.finishAssistant(true);
     this.turnIndex += 1;
     this.dropAudioUntilTurnEnd = false;
@@ -442,7 +468,7 @@ export class GeminiLiveTransport implements VoiceTransport {
     const outAudio = count(u.responseTokensDetails, "AUDIO");
     this.emit({
       type: "usage",
-      responseId: `gemini-turn-${turn + 1}`,
+      responseId: `${this.idPrefix}-turn-${turn + 1}`,
       kind: "response",
       inputAudioTokens: inAudio,
       inputTextTokens: Math.max(0, promptTotal - inAudio),

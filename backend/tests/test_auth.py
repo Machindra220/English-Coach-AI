@@ -129,6 +129,16 @@ def test_repeated_failures_are_throttled_temporarily(anon_client):
     login(anon_client)
 
 
+def test_guesses_sent_at_the_same_moment_are_throttled_too(anon_client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    create_account(anon_client)
+    guess = {"email": TEST_EMAIL, "password": "nope nope nope"}
+    with ThreadPoolExecutor(12) as pool:
+        codes = list(pool.map(lambda _: anon_client.post("/api/auth/login", json=guess).status_code, range(12)))
+    assert codes.count(401) == 5 and codes.count(429) == 7
+
+
 def test_successful_login_clears_failures(anon_client):
     create_account(anon_client)
     for _ in range(4):
@@ -285,6 +295,13 @@ def test_invite_mode_requires_a_valid_code(anon_client):
     # Single use.
     anon_client.post("/api/auth/logout")
     assert register(anon_client, email="other@example.com", invite_code=code).json()["error"]["code"] == "invalid_invite"
+
+
+def test_nobody_without_a_code_can_find_out_who_has_an_account(anon_client):
+    create_account(anon_client)
+    assert register(anon_client, email=TEST_EMAIL).json()["error"]["code"] == "invalid_invite"
+    code = make_invite(anon_client)
+    assert register(anon_client, email=TEST_EMAIL, invite_code=code).json()["error"]["code"] == "email_taken"
 
 
 def test_expired_invite_is_rejected(anon_client):

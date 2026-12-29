@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Camera, CameraOff, Eye, EyeOff, Hand, Loader2, MessageSquareOff, MessageSquareText, Pause, Play, ShieldCheck, Square, Trash2 } from "lucide-react";
 import { Alert } from "@/components/Alert";
@@ -25,7 +25,8 @@ import {
   titleFor,
   type ModeConfig,
 } from "@/components/presentation/modes";
-import { PresentationProgress } from "@/components/presentation/PresentationProgress";
+import { LazyBlock } from "@/components/charts/LazyCharts";
+import { loadWithRetry } from "@/lib/lazyPage";
 import { PresentationReport, type NextSessionChoice } from "@/components/presentation/PresentationReport";
 import { SCENARIO_BY_KEY, SCENARIOS } from "@/components/presentation/scenarios";
 import { SessionSummary } from "@/components/presentation/SessionSummary";
@@ -56,6 +57,10 @@ import type {
   PresentationVoiceOptions,
 } from "@/types/api";
 import { formatDateTime, formatDuration } from "@/utils/format";
+
+const PresentationProgress = lazy(() =>
+  loadWithRetry(() => import("@/components/presentation/PresentationProgress")).then((m) => ({ default: m.PresentationProgress })),
+);
 
 export const CLIENT_VERSION = "pc-2.0";
 const HIDDEN_END_MS = 2 * 60_000;
@@ -303,8 +308,11 @@ export function PresentationCoachPage({
     if (view !== "session" || !cfg?.voice || phase !== "running" || voiceStarted.current) return;
     voiceStarted.current = true;
     // One extra minute so the camera timer (counting only analysed time) ends the session, not the voice timer.
-    void startVoice({ options: cfg.voice, level: settings.data?.default_level ?? "intermediate", durationMin: cfg.totalMin + 1 });
-  }, [view, phase, startVoice, settings.data?.default_level]);
+    void startVoice({
+      options: cfg.voice, level: settings.data?.default_level ?? "intermediate", durationMin: cfg.totalMin + 1,
+      noise: { setting: settings.data?.mic_type ?? "auto", provider: settings.data?.preferred_provider ?? "openai" },
+    });
+  }, [view, phase, startVoice, settings.data]);
 
   // Voice failures: before the coach connected, stop and explain; afterwards, finish the practice with what was recorded.
   const voiceError = voice.state.error;
@@ -669,7 +677,11 @@ export function PresentationCoachPage({
       </div>
 
       {tab === "guide" && <BodyLanguageGuide coach={coach} />}
-      {tab === "progress" && <PresentationProgress />}
+      {tab === "progress" && (
+        <LazyBlock height={240}>
+          <PresentationProgress />
+        </LazyBlock>
+      )}
       {tab === "history" &&
         (viewingId != null ? (
           <PastSession id={viewingId} onBack={() => setViewingId(null)} onStartNext={setUpNext} />
@@ -680,7 +692,7 @@ export function PresentationCoachPage({
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card>
             <CardHeader>
-              <CardTitle>Set up your practice</CardTitle>
+              <CardTitle as="h2">Set up your practice</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
               {mode !== "camera_only" && !keyReady && providers.data && (

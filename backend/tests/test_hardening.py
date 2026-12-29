@@ -133,6 +133,11 @@ def test_validation_errors_never_echo_submitted_values(anon_client):
     assert body["error"]["fields"][0]["field"] == "password"
 
 
+def test_absurd_ids_are_not_found(client):
+    for url in ("/api/sessions/99999999999999999999", "/api/learning/collections/99999999999999999999", "/api/writing/-1"):
+        assert client.get(url).status_code == 404, url
+
+
 def test_unknown_routes_use_the_standard_error_shape(client):
     r = client.get("/api/nope")
     assert r.status_code == 404 and r.json() == {"error": {"code": "not_found", "message": "Not found."}}

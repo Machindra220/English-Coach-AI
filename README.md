@@ -34,6 +34,7 @@ It runs on your own computer and uses **your own** OpenAI or Google Gemini API k
 | **Mistake Notebook** | Every mistake from every session, searchable and filterable by type. Listen to the correct sentence, record yourself saying it, see a word-by-word comparison, and mark it as learned. |
 | **Vocabulary** | Words and phrases your coach suggested, with a spoken example sentence. Mark them as learned. |
 | **AI Presentation Coach** | Practise speaking on camera. On-device computer vision (MediaPipe, in your browser) checks posture, head position, framing and hands, gives calm live tips, and an illustrated male or female coach shows the recommended posture. A summary shows what went well and what to work on. Interview (general, technical, behavioural), presentation and business-meeting modes add the AI voice coach (interviewer, audience or stakeholder) and a combined report with an AI improvement plan. A Progress tab tracks your body language over time. **No video is recorded or sent anywhere.** |
+| **AI Learning Studio** | Learn from your own PDF, Word, PowerPoint, Markdown and text files and from public GitHub repositories. Get a learning plan and step-by-step lessons with diagrams, quizzes, flashcards, a revision schedule, notes and hands-on tasks with a mentor, or start from a goal without any material. Read section by section and ask an AI tutor that answers from your material, with links to the source, token counts and estimated cost. Each question sends only a few matching passages. |
 | **Writing Practice** | Paste a sentence, paragraph, email or chat message. See it side by side with corrected, natural and professional versions, with every change explained, plus three rewriting exercises built from your own mistakes. |
 | **Progress Analytics** | Practice streak, weekly speaking time, grammar / vocabulary / fluency trends, recurring mistakes (improving or getting worse) and personalised recommendations. All numbers come from your own sessions. |
 | **Two AI providers** | OpenAI Realtime or Google Gemini Live. Keep keys for both, switch any time, and compare them side by side with your own usage and costs. |
@@ -148,7 +149,7 @@ Use `localhost`, not your computer's network address: browsers only allow microp
 1. Open **Settings**.
 2. Under **AI provider**, choose **OpenAI** or **Google Gemini**.
 3. Paste your key into that provider's card and click **Verify & save**. The key is tested with the provider first and only saved if it works.
-4. Set **Your English level** and your **Microphone** type (laptop mic or headset).
+4. Set **Your English level**. **Microphone** can stay on Automatic: noise reduction then matches the microphone you use.
 5. Open **Voice Practice**, pick a topic and click **Start practice**. Allow microphone access when the browser asks.
 
 You can add keys for both providers and switch at any time. Past sessions keep working with the provider they were recorded on.
@@ -171,7 +172,9 @@ The in-app **How to Use** page (menu, below Settings) explains every screen in m
 | | OpenAI | Google Gemini |
 | --- | --- | --- |
 | Voice | Very natural voices | Good voices, lower price |
-| Your speech is transcribed by | A separate transcription model with noise reduction | The Live model itself |
+| Your speech is transcribed by | A separate transcription model | The Live model itself |
+| Noise reduction (automatic) | At OpenAI, matched to your microphone | In your browser |
+| Upload while you speak | up to 32 kbit/s, best on slow connections | about 360 kbit/s |
 | Audio price (per 1M tokens, in / out) | about $10 / $20 (mini model) | about $3 / $12 |
 | Free tier | No | Yes (Google may use free-tier data to improve its products) |
 
@@ -193,6 +196,7 @@ Tip: set a monthly spending limit with your provider.
 - **Audio** is never recorded or stored. Practice recordings are sent for transcription and then discarded; only the transcript is kept.
 - **Camera (AI Presentation Coach):** analysed in your browser only. No video or images are recorded, stored or sent to any AI provider; only summary numbers are saved locally. In voice modes your voice goes to your AI provider as in Voice Practice, and the improvement plan sees only those summary numbers, your transcript and the report. See [camera privacy](docs/camera-privacy-and-security.md).
 - **What is sent to the provider:** your voice during a session, transcripts for feedback reports, and text you submit in Writing Practice.
+- **AI Learning Studio:** files stay on your computer. After you agree, separately for each collection, passages of the text, your questions, answers in your own words, work you hand in and, after a separate question, voice recordings are sent to your AI provider. See [security and privacy](docs/SECURITY_AND_PRIVACY.md).
 - **Your data stays on your computer**, in `backend/data/` (also ignored by git). To delete everything, stop the backend and delete that folder.
 - **Accounts:** every page and API needs a sign-in. Passwords are hashed with Argon2id; the sign-in lives in an HttpOnly cookie that page scripts can't read; each user only sees their own data and API keys. Registration needs an invite code by default. See [authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md).
 - **Web security:** CSRF tokens on every change, a Content-Security-Policy and other security headers, request size and rate limits. See the [security review](docs/SECURITY_REVIEW.md).
@@ -207,7 +211,8 @@ Tip: set a monthly spending limit with your provider.
 | **Microphone doesn't work** | Use `http://localhost:5173`. Allow the microphone in the browser's site settings (padlock icon in the address bar). Check the right microphone is selected in your system's sound settings. |
 | **Presentation Coach: "model files are not installed"** | Run `npm run vision:setup` in `frontend`, then restart `npm run dev`. |
 | **Presentation Coach: camera blocked or busy** | Allow the camera in the site settings (address bar) and close other apps using it (Teams, Zoom, another tab). |
-| **The coach misses some of my words** | Use earphones or a headset and set Microphone → "Headset or earbuds" in Settings. Try "Browser noise suppression" if words get cut off, or try the other provider. |
+| **The coach misses some of my words** | Use earphones or a headset. If words get cut off, choose your microphone yourself in Settings, or try the other provider. |
+| **The voice connection drops** | The app reconnects by itself. On a slow line use OpenAI, which needs far less upload than Gemini. |
 | **The page shows "Failed to fetch" / can't reach the backend** | Make sure the backend terminal is running and shows `Application startup complete` on port 8000. |
 | **`MASTER_KEY` error on start** | Run `python -m scripts.init_env` in `backend` (with the virtual environment active). |
 | **A feedback report failed** | Open the session in Practice History and press **Try again**. |
@@ -242,6 +247,7 @@ backend/
     api/routes/      HTTP endpoints (sessions, reports, practice, vocabulary, analytics, writing, settings)
     services/        business logic
     ai_providers/    OpenAI and Gemini integrations behind one interface
+    learning/        reading documents and repositories, search, tutor prompts
     analysis/        feedback prompts, schemas, fluency metrics, sentence comparison
     models/          database tables (SQLAlchemy)
     core/            config, encryption, logging with key redaction, rate limiting
@@ -265,4 +271,5 @@ docs/                architecture, setup, API, database design, progress log
 - [Local setup with sign-in](docs/LOCAL_SETUP.md)
 - [Security review](docs/SECURITY_REVIEW.md) and [security configuration](docs/SECURITY_CONFIGURATION.md)
 - [Development progress and known limitations](docs/development-progress.md)
+- AI Learning Studio: [user guide](docs/AI_LEARNING_STUDIO_USER_GUIDE.md), [how the tutor teaches](docs/AI_TUTOR_LEARNING_WORKFLOW.md), [progress and assessment](docs/LEARNING_PROGRESS_AND_ASSESSMENT.md), [learning journal](docs/LEARNING_JOURNAL.md), [voice learning](docs/VOICE_BASED_LEARNING.md), [analytics and goals](docs/LEARNING_ANALYTICS.md), [architecture](docs/AI_LEARNING_STUDIO_ARCHITECTURE.md), [documents and retrieval](docs/DOCUMENT_INGESTION_AND_RAG.md), [GitHub repositories](docs/GITHUB_REPOSITORY_LEARNING.md), [tokens and costs](docs/TOKEN_AND_COST_OPTIMIZATION.md), [benchmark](docs/BENCHMARK_REPORT.md), [slow connections and noise reduction](docs/LOW_BANDWIDTH_AND_AUDIO.md), [security and privacy](docs/SECURITY_AND_PRIVACY.md)
 - AI Presentation Coach: [architecture](docs/body-language-coach-architecture.md), [feature guide](docs/body-language-feature-guide.md), [camera privacy](docs/camera-privacy-and-security.md), [future enhancements](docs/future-enhancements.md)
